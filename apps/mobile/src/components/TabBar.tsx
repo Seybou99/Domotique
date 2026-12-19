@@ -1,4 +1,3 @@
-import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Home, LayoutGrid, Sparkles, User, type LucideIcon } from 'lucide-react-native';

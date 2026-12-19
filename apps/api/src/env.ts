@@ -88,6 +88,21 @@ const schema = z.object({
   TUYA_POLL_INTERVAL_S: z.coerce.number().int().min(0).default(0),
 
   MQTT_BROKER_URL: z.string().default(''),
+
+  /**
+   * Jeton de lecture de `/metrics`. Vide : l'endpoint est ouvert en développement
+   * et **absent en production** — des métriques ne s'exposent pas sans protection.
+   */
+  METRICS_TOKEN: z.string().default(''),
+
+  /** Silence d'un boîtier (s) avant qu'il soit déclaré hors ligne et le foyer averti (§9). */
+  UNIT_OFFLINE_ALERT_AFTER_S: z.coerce.number().int().positive().default(600),
+
+  /** Conservation de l'historique des états, en jours (§6.4). */
+  STATE_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
+
+  /** Période de l'instantané de l'état chaud vers PostgreSQL, en secondes. 0 = désactivé. */
+  STATE_SNAPSHOT_INTERVAL_S: z.coerce.number().int().min(0).default(300),
 });
 
 export type Env = z.infer<typeof schema>;

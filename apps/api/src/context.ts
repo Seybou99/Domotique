@@ -19,6 +19,9 @@ import { ThirdPartyAccounts } from './integrations/accounts.js';
 import { TuyaConnector } from './devices/tuya/connector.js';
 import { TuyaClient } from './devices/tuya/client.js';
 import { CallBudget } from './integrations/budget.js';
+import { Metrics } from './ops/metrics.js';
+import { Maintenance } from './ops/maintenance.js';
+import { SnapshottingStateStore } from './state/snapshot.js';
 import { MemoryTempStore, RedisTempStore, type TempStore } from './state/temp.js';
 import {
   MemoryPairingStore,
@@ -48,6 +51,9 @@ export type Ctx = {
   pairing: PairingService;
   engine: AutomationEngine;
   scheduler: AutomationScheduler;
+  maintenance: Maintenance;
+  snapshots: SnapshottingStateStore;
+  metrics: Metrics;
   limiter: RateLimiter;
   temp: TempStore;
   cipher: TokenCipher;
@@ -60,8 +66,9 @@ export function createContext(env: Env): Ctx {
   const prisma = new PrismaClient();
 
   const closers: (() => Promise<void>)[] = [() => prisma.$disconnect()];
+  const metrics = new Metrics();
 
-  let state: StateStore;
+  let innerState: StateStore;
   let events: EventBus;
   let pairingStore: PairingStore;
   let limiter: RateLimiter;
@@ -70,7 +77,7 @@ export function createContext(env: Env): Ctx {
   if (env.REDIS_URL) {
     const redis = new Redis(env.REDIS_URL);
     const subscriber = new Redis(env.REDIS_URL);
-    state = new RedisStateStore(redis);
+    innerState = new RedisStateStore(redis);
     events = new RedisEventBus(redis, subscriber);
     pairingStore = new RedisPairingStore(redis);
     limiter = new RedisRateLimiter(redis);
@@ -82,12 +89,20 @@ export function createContext(env: Env): Ctx {
     if (env.NODE_ENV === 'production') {
       throw new Error('REDIS_URL est requis en production (état chaud et bus d’événements).');
     }
-    state = new MemoryStateStore();
+    innerState = new MemoryStateStore();
     events = new MemoryEventBus();
     pairingStore = new MemoryPairingStore();
     limiter = new MemoryRateLimiter();
     temp = new MemoryTempStore();
   }
+
+  // L'instantané périodique vers PostgreSQL (§6.4) enveloppe le store, quel qu'il soit.
+  const snapshots = new SnapshottingStateStore(innerState, prisma);
+  const state: StateStore = snapshots;
+  // Dernier report avant de couper la base : sinon l'instantané perdrait les dernières valeurs.
+  closers.unshift(async () => {
+    await snapshots.flush();
+  });
 
   const connectors = new ConnectorRegistry();
   if (env.NODE_ENV !== 'production') {
@@ -117,6 +132,23 @@ export function createContext(env: Env): Ctx {
       accessId: env.TUYA_ACCESS_ID,
       accessSecret: env.TUYA_ACCESS_SECRET,
       dataCenter: env.TUYA_DATA_CENTER,
+      onCall: ({ ok, seconds }) => {
+        metrics.inc('connector_calls_total', { connector: 'tuya', outcome: ok ? 'ok' : 'error' });
+        metrics.observe('connector_call_duration_seconds', { connector: 'tuya' }, seconds);
+      },
+    });
+    const tuyaBudget = new CallBudget(limiter, 'tuya', undefined, (scope) =>
+      metrics.inc('connector_budget_denied_total', { connector: 'tuya', scope }),
+    );
+    // Consommé et restant, par connecteur, dès le V1 (§6.5).
+    metrics.addCollector(async () => {
+      const u = await tuyaBudget.usage();
+      const labels = { connector: 'tuya' };
+      return [
+        { name: 'connector_budget_used', help: 'Appels consommés dans la fenêtre', labels, value: u.used },
+        { name: 'connector_budget_limit', help: 'Plafond global de la fenêtre', labels, value: u.limit },
+        { name: 'connector_budget_remaining', help: 'Appels restants dans la fenêtre', labels, value: u.remaining },
+      ];
     });
     connectors.register(
       new TuyaConnector(
@@ -138,11 +170,30 @@ export function createContext(env: Env): Ctx {
         },
         {
           pollIntervalMs: env.TUYA_POLL_INTERVAL_S * 1000,
-          budget: new CallBudget(limiter, 'tuya'),
+          budget: tuyaBudget,
         },
       ),
     );
   }
+
+  metrics.addCollector(async () => {
+    const [online, offline, alerted] = await Promise.all([
+      prisma.deviceUnit.count({ where: { homeId: { not: null }, online: true } }),
+      prisma.deviceUnit.count({ where: { homeId: { not: null }, online: false } }),
+      prisma.deviceUnit.count({ where: { offlineAlertedAt: { not: null } } }),
+    ]);
+    return [
+      { name: 'units', help: 'Boîtiers associés à un foyer', labels: { state: 'online' }, value: online },
+      { name: 'units', help: 'Boîtiers associés à un foyer', labels: { state: 'offline' }, value: offline },
+      { name: 'units_offline_alerted', help: 'Boîtiers dont le foyer a été averti', value: alerted },
+      { name: 'state_snapshot_pending', help: 'Capacités en attente d’instantané', value: snapshots.pending },
+    ];
+  });
+
+  const maintenance = new Maintenance(prisma, events, {
+    offlineAfterS: env.UNIT_OFFLINE_ALERT_AFTER_S,
+    retentionDays: env.STATE_RETENTION_DAYS,
+  });
 
   const engine = new AutomationEngine(prisma, devices, state, events);
   const scheduler = new AutomationScheduler(prisma, engine, events);
@@ -166,6 +217,9 @@ export function createContext(env: Env): Ctx {
     pairing,
     engine,
     scheduler,
+    maintenance,
+    snapshots,
+    metrics,
     limiter,
     temp,
     cipher,

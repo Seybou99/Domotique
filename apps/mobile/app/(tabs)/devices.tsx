@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus, Search } from 'lucide-react-native';
@@ -70,6 +70,7 @@ export default function Devices() {
           height: 48,
           paddingHorizontal: space.md,
           borderRadius: radius.control,
+          borderCurve: 'continuous',
           backgroundColor: t.surfaceSunken,
           borderWidth: 1,
           borderColor: t.lineStrong,
@@ -80,11 +81,12 @@ export default function Devices() {
           value={search}
           onChangeText={setSearch}
           placeholder="Rechercher un appareil"
+        accessibilityLabel="Rechercher un appareil"
           placeholderTextColor={t.textMuted}
           style={{
             flex: 1,
             color: t.text,
-            fontFamily: font.body.regular,
+            ...font.body.regular,
             fontSize: fontSize.caption,
           }}
         />
@@ -109,14 +111,11 @@ export default function Devices() {
               ? 'Aucun appareil ne correspond'
               : 'Aucun appareil dans ce foyer'
           }
-          actionLabel={search || filter !== 'Tous' ? 'Réinitialiser' : 'Ajouter un appareil'}
+          hint={search || filter !== 'Tous' ? undefined : 'Touchez + en haut à droite pour en ajouter un.'}
+          actionLabel={search || filter !== 'Tous' ? 'Réinitialiser' : undefined}
           onAction={() => {
-            if (search || filter !== 'Tous') {
-              setSearch('');
-              setFilter('Tous');
-            } else {
-              router.navigate('/device-add');
-            }
+            setSearch('');
+            setFilter('Tous');
           }}
         />
       ) : (

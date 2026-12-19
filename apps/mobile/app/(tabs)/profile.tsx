@@ -1,13 +1,19 @@
-import React from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, Divider, ScreenHeader, StatusChip, Txt } from '../../src/components';
+import { Button, Card, Divider, FilterChip, ScreenHeader, StatusChip, Txt } from '../../src/components';
 import { Screen } from '../../src/screens/shared';
 import { space } from '../../src/theme/tokens';
+import { useThemeMode, type Appearance } from '../../src/theme/ThemeProvider';
 import { useSession } from '../../src/api/session';
 import { useHome } from '../../src/api/HomeProvider';
 import { useHomeState, useUnits } from '../../src/api/hooks';
 import { formatDateTime } from '../../src/lib/dates';
+
+const APPEARANCES: { key: Appearance; label: string }[] = [
+  { key: 'system', label: 'Automatique' },
+  { key: 'light', label: 'Clair' },
+  { key: 'dark', label: 'Sombre' },
+];
 
 /** Onglet 5 — Profil, foyer et boîtiers (écrans 5.1, 5.2, 5.4). */
 export default function Profile() {
@@ -16,6 +22,7 @@ export default function Profile() {
   const { home, homes } = useHome();
   const state = useHomeState(home?.id);
   const units = useUnits(home?.id);
+  const { appearance, setAppearance } = useThemeMode();
 
   return (
     <Screen isLoading={!user} refreshing={units.isFetching} onRefresh={() => void units.refetch()}>
@@ -31,6 +38,13 @@ export default function Profile() {
         <Row label="Foyer courant" value={home?.name ?? '—'} />
         <Row label="Rôle" value={roleLabel(home?.my_role)} />
         <Row label="Fuseau" value={home?.timezone ?? '—'} />
+        <Divider />
+        <Button
+          label="Membres du foyer"
+          variant="secondary"
+          onPress={() => router.navigate('/members')}
+          full
+        />
       </Card>
 
       <View style={{ gap: space.md }}>
@@ -77,12 +91,29 @@ export default function Profile() {
       </Card>
 
       <View style={{ gap: space.sm }}>
-        <Button
-          label="Design system"
-          variant="secondary"
-          onPress={() => router.navigate('/design-system')}
-          full
-        />
+        <Card style={{ gap: space.sm }}>
+          <Txt variant="micro" tone="secondary">
+            Apparence
+          </Txt>
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            {APPEARANCES.map(({ key, label }) => (
+              <FilterChip
+                key={key}
+                label={label}
+                selected={appearance === key}
+                onPress={() => setAppearance(key)}
+              />
+            ))}
+          </View>
+        </Card>
+        {__DEV__ && (
+          <Button
+            label="Design system"
+            variant="secondary"
+            onPress={() => router.navigate('/design-system')}
+            full
+          />
+        )}
         <Button label="Se déconnecter" variant="danger" onPress={() => void signOut()} full />
       </View>
     </Screen>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -92,6 +92,7 @@ export function VerticalLevelSlider({
           {
             height,
             borderRadius: radius.card,
+            borderCurve: 'continuous',
             backgroundColor: t.track,
             overflow: 'hidden',
             opacity: disabled ? 0.4 : 1,

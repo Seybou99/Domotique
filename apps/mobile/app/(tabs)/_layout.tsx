@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { Redirect, Tabs, usePathname, useRouter } from 'expo-router';
 import { TabBar, type TabKey } from '../../src/components';

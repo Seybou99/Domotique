@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Button, Card, Txt } from '../src/components';
+import { BrandMark, Button, Card, Txt } from '../src/components';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { font, fontSize, radius, space } from '../src/theme/tokens';
 import { ApiException, useSession } from '../src/api/session';
@@ -41,12 +41,13 @@ export default function Login() {
   const input = {
     height: 52,
     borderRadius: radius.control,
+    borderCurve: 'continuous',
     backgroundColor: t.surfaceSunken,
     borderWidth: 1,
     borderColor: t.lineStrong,
     paddingHorizontal: space.md,
     color: t.text,
-    fontFamily: font.body.regular,
+    ...font.body.regular,
     fontSize: fontSize.body,
   } as const;
 
@@ -62,6 +63,9 @@ export default function Login() {
             keyboardShouldPersistTaps="handled"
           >
             <View style={{ gap: space.sm }}>
+              <View style={{ marginBottom: space.md }}>
+                <BrandMark />
+              </View>
               <Txt variant="screen" tight>
                 Veille active
               </Txt>
@@ -78,6 +82,7 @@ export default function Login() {
                   value={displayName}
                   onChangeText={setDisplayName}
                   placeholder="Votre prénom"
+        accessibilityLabel="Votre prénom"
                   placeholderTextColor={t.textMuted}
                   autoCapitalize="words"
                   style={input}
@@ -87,6 +92,7 @@ export default function Login() {
                 value={email}
                 onChangeText={setEmail}
                 placeholder="Adresse e-mail"
+        accessibilityLabel="Adresse e-mail"
                 placeholderTextColor={t.textMuted}
                 autoCapitalize="none"
                 autoComplete="email"
@@ -97,6 +103,7 @@ export default function Login() {
                 value={password}
                 onChangeText={setPassword}
                 placeholder="Mot de passe"
+        accessibilityLabel="Mot de passe"
                 placeholderTextColor={t.textMuted}
                 secureTextEntry
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}

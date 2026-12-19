@@ -104,6 +104,8 @@ export class RedisPairingStore implements PairingStore {
 export interface RateLimiter {
   /** Renvoie `null` si autorisé, ou le nombre de secondes à attendre. */
   hit(key: string, limit: number, windowS: number): Promise<number | null>;
+  /** Appels déjà comptés dans la fenêtre courante, sans en consommer un. */
+  peek(key: string): Promise<number>;
 }
 
 export class MemoryRateLimiter implements RateLimiter {
@@ -120,6 +122,11 @@ export class MemoryRateLimiter implements RateLimiter {
     if (entry.count > limit) return Math.ceil((entry.resetAt - now) / 1000);
     return null;
   }
+
+  async peek(key: string) {
+    const entry = this.counters.get(key);
+    return entry && Date.now() <= entry.resetAt ? entry.count : 0;
+  }
 }
 
 export class RedisRateLimiter implements RateLimiter {
@@ -133,5 +140,9 @@ export class RedisRateLimiter implements RateLimiter {
     if (count === 1) await this.redis.expire(redisKey, windowS);
     if (count > limit) return (await this.redis.ttl(redisKey)) || windowS;
     return null;
+  }
+
+  async peek(key: string) {
+    return Number((await this.redis.get(`rl:${key}`)) ?? 0);
   }
 }

@@ -148,3 +148,15 @@ trousseau, aux côtés des jetons de session, et l'efface à la déconnexion.
 L'enregistrement n'a lieu qu'à l'appairage **réussi** — le graver au lancement
 figerait une faute de frappe, que la tentative suivante rejouerait. Le réseau
 retenu prime sur celui que détecte le système : lui seul porte le mot de passe.
+
+## Révision « plus natif » (décembre 2026)
+
+- **Police système** (SF Pro) à la place de Space Grotesk / Inter / JetBrains Mono : plus de polices
+  à charger, texte dynamique et chiffres tabulaires natifs. Les graisses sont des `fontWeight`
+  (`font.body.medium` se répand : `...font.body.medium`).
+- **Coins continus** (`borderCurve: 'continuous'`) sur cartes, boutons et champs.
+- **Cartes sans liseré** par défaut : la profondeur vient de la luminosité. Le liseré reste sur les
+  cartes teintées.
+- **Pression en ressort** (`PressableScale`, échelle 0,97, sans rebond) à la place de la baisse
+  d'opacité.
+- **`BrandMark`** : pastille de l'application, animée à l'entrée (login).

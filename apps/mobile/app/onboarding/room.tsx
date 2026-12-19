@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -106,16 +106,18 @@ export default function FirstRoom() {
                 value={name}
                 onChangeText={setName}
                 placeholder="Véranda, Garage…"
+        accessibilityLabel="Véranda, Garage…"
                 placeholderTextColor={t.textMuted}
                 style={{
                   height: 52,
                   borderRadius: radius.control,
+                  borderCurve: 'continuous',
                   backgroundColor: t.surfaceSunken,
                   borderWidth: 1,
                   borderColor: t.lineStrong,
                   paddingHorizontal: space.md,
                   color: t.text,
-                  fontFamily: font.body.regular,
+                  ...font.body.regular,
                   fontSize: fontSize.body,
                 }}
               />

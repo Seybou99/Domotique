@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { CloudOff, type LucideIcon } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeProvider';
@@ -57,13 +56,17 @@ export function SkeletonCard() {
 export function EmptyState({
   icon,
   title,
+  hint,
   actionLabel,
   onAction,
 }: {
   icon: LucideIcon;
   title: string;
-  actionLabel: string;
-  onAction: () => void;
+  /** Une phrase qui dit quoi faire — là où le bouton n'a pas lieu d'être. */
+  hint?: string;
+  /** Absente quand un bouton de l'en-tête fait déjà l'action. */
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   const t = useTheme();
   return (
@@ -72,7 +75,14 @@ export function EmptyState({
       <Txt variant="body" tone="secondary" style={{ textAlign: 'center' }}>
         {title}
       </Txt>
-      <Button label={actionLabel} variant="secondary" onPress={onAction} />
+      {hint && (
+        <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
+          {hint}
+        </Txt>
+      )}
+      {actionLabel && onAction && (
+        <Button label={actionLabel} variant="secondary" onPress={onAction} />
+      )}
     </View>
   );
 }

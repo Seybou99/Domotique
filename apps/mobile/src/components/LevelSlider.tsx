@@ -112,6 +112,7 @@ export function LevelSlider({
           {
             height,
             borderRadius: radius.control,
+            borderCurve: 'continuous',
             backgroundColor: t.track,
             overflow: 'hidden',
             justifyContent: 'center',

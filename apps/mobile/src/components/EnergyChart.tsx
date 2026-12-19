@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { LayoutChangeEvent, Pressable, View } from 'react-native';
-import Svg, { Line, Path, Rect } from 'react-native-svg';
+import Svg, { Line, Path } from 'react-native-svg';
 import { Txt } from './Txt';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, space } from '../theme/tokens';
@@ -43,7 +43,6 @@ export function EnergyChart({
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
 
   const max = Math.max(...points.map((p) => p.value), 0);
-  const peak = points.reduce((best, p, i) => (p.value > (points[best]?.value ?? -1) ? i : best), 0);
 
   // Réserve haute pour le libellé de valeur, basse pour l'axe des temps.
   const plotTop = 22;
@@ -152,6 +151,7 @@ export function EnergyChartEmpty({ message }: { message: string }) {
       style={{
         height: 120,
         borderRadius: radius.control,
+        borderCurve: 'continuous',
         backgroundColor: t.surfaceSunken,
         alignItems: 'center',
         justifyContent: 'center',

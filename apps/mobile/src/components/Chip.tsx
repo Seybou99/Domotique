@@ -1,4 +1,3 @@
-import React from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Txt } from './Txt';

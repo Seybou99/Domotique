@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
@@ -46,8 +45,7 @@ export default function Scenarios() {
         <EmptyState
           icon={sceneIcons.cinema}
           title="Aucun scénario pour l’instant"
-          actionLabel="Créer un scénario"
-          onAction={() => router.navigate('/scenario-form')}
+          hint="Touchez + en haut à droite pour automatiser une action."
         />
       ) : (
         <View style={{ gap: space.sm }}>

@@ -13,6 +13,8 @@ export type TuyaConfig = {
   accessSecret: string;
   /** Endpoint régional. Doit correspondre à la région du projet cloud. */
   dataCenter: string;
+  /** Notifié après chaque appel — alimente les métriques par connecteur (CDC §9). */
+  onCall?: (result: { ok: boolean; seconds: number }) => void;
 };
 
 type TuyaResponse<T> = {
@@ -117,6 +119,23 @@ export class TuyaClient {
    * `null` = requête d'obtention de jeton, `string` = jeton d'un compte lié.
    */
   async request<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+    accessToken?: string | null,
+  ): Promise<T> {
+    const started = performance.now();
+    let ok = false;
+    try {
+      const result = await this.send<T>(method, path, body, accessToken);
+      ok = true;
+      return result;
+    } finally {
+      this.config.onCall?.({ ok, seconds: (performance.now() - started) / 1000 });
+    }
+  }
+
+  private async send<T>(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     body?: unknown,

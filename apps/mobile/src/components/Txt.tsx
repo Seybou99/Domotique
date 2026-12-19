@@ -1,4 +1,3 @@
-import React from 'react';
 import { Text, type TextProps, type TextStyle } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { font, fontSize, lineHeightRatio } from '../theme/tokens';
@@ -29,15 +28,15 @@ export type TxtVariant =
   | 'dataMicro';
 
 const VARIANTS: Record<TxtVariant, TextStyle> = {
-  screen: { fontFamily: font.display.bold, fontSize: fontSize.screen, letterSpacing: -0.5 },
-  section: { fontFamily: font.display.semibold, fontSize: fontSize.section, letterSpacing: -0.3 },
-  card: { fontFamily: font.display.semibold, fontSize: fontSize.card, letterSpacing: -0.2 },
-  body: { fontFamily: font.body.regular, fontSize: fontSize.body },
-  bodyStrong: { fontFamily: font.body.medium, fontSize: fontSize.body },
-  caption: { fontFamily: font.body.regular, fontSize: fontSize.caption },
-  micro: { fontFamily: font.body.medium, fontSize: fontSize.micro },
-  data: { fontFamily: font.mono.regular, fontSize: fontSize.caption },
-  dataMicro: { fontFamily: font.mono.regular, fontSize: fontSize.micro, letterSpacing: -0.2 },
+  screen: { ...font.display.bold, fontSize: fontSize.screen, letterSpacing: -0.5 },
+  section: { ...font.display.semibold, fontSize: fontSize.section, letterSpacing: -0.3 },
+  card: { ...font.display.semibold, fontSize: fontSize.card, letterSpacing: -0.2 },
+  body: { ...font.body.regular, fontSize: fontSize.body },
+  bodyStrong: { ...font.body.medium, fontSize: fontSize.body },
+  caption: { ...font.body.regular, fontSize: fontSize.caption },
+  micro: { ...font.body.medium, fontSize: fontSize.micro },
+  data: { ...font.mono.regular, fontSize: fontSize.caption },
+  dataMicro: { ...font.mono.regular, fontSize: fontSize.micro, letterSpacing: -0.2 },
 };
 
 export type TxtTone = 'primary' | 'secondary' | 'muted' | 'energy' | 'network' | 'success' | 'danger' | 'onEnergy';
@@ -56,10 +55,10 @@ export function Txt({ variant = 'body', tone = 'primary', tight, style, ...rest 
     primary: t.text,
     secondary: t.textSecondary,
     muted: t.textMuted,
-    energy: t.energy,
-    network: t.network,
+    energy: t.energyText,
+    network: t.networkText,
     success: t.success,
-    danger: t.danger,
+    danger: t.dangerText,
     onEnergy: t.onEnergy,
   }[tone];
 

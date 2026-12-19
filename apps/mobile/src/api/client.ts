@@ -31,6 +31,13 @@ export class ApiException extends Error {
   }
 }
 
+/**
+ * Délai maximal d'une requête. Sans lui, un réseau qui n'écoute plus laisse la
+ * requête pendre indéfiniment : l'interface optimiste reste sur une valeur que
+ * personne ne confirmera, sans qu'aucune erreur ne s'affiche.
+ */
+export const REQUEST_TIMEOUT_MS = 10_000;
+
 export type ApiConfig = {
   /** Racine du backend, sans le préfixe de version — celui-ci vient du contrat. */
   baseUrl: string;
@@ -38,6 +45,8 @@ export type ApiConfig = {
   getAccessToken: () => string | null;
   /** Appelé sur 401 : doit renouveler puis renvoyer le nouveau token, ou `null`. */
   onUnauthorized?: () => Promise<string | null>;
+  /** Délai d'une requête, en ms. Par défaut `REQUEST_TIMEOUT_MS`. */
+  timeoutMs?: number;
 };
 
 export function createApiClient(config: ApiConfig) {
@@ -67,12 +76,21 @@ export function createApiClient(config: ApiConfig) {
     const hasBody = endpoint.method !== 'GET' && input.body !== undefined;
     if (hasBody) headers['content-type'] = 'application/json';
 
-    const response = await fetch(url.toString(), {
-      method: endpoint.method,
-      headers,
-      body: hasBody ? JSON.stringify(input.body) : undefined,
-      signal: input.signal,
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? REQUEST_TIMEOUT_MS);
+    input.signal?.addEventListener('abort', () => controller.abort());
+
+    let response: Response;
+    try {
+      response = await fetch(url.toString(), {
+        method: endpoint.method,
+        headers,
+        body: hasBody ? JSON.stringify(input.body) : undefined,
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (response.status === 401 && !isRetry && config.onUnauthorized) {
       const refreshed = await config.onUnauthorized();

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as TuyaPairing from '../../modules/tuya-pairing';
 import { useHome } from './HomeProvider';
 import { useIntegrations, type ThirdPartyProviderName } from './hooks';
+import { findAddedDevice } from './pairing';
+import { describePairingError } from './pairingErrors';
+import { haptic } from '../lib/haptics';
 import { loadWifiCredentials, saveWifiCredentials } from './wifiCredentials';
 
 /**
@@ -23,7 +26,7 @@ export type PairingState =
   | { step: 'preparing' }
   | { step: 'pairing'; progress: 'connecting' | 'binding' }
   | { step: 'found'; device: TuyaPairing.FoundDevice }
-  | { step: 'failed'; message: string };
+  | { step: 'failed'; message: string; openSettings?: boolean };
 
 const PROVIDER: ThirdPartyProviderName = 'tuya';
 
@@ -36,15 +39,6 @@ const PAIRING_TIMEOUT_MS = 135_000;
 /** Cadence de vérification du foyer, et nombre d'essais avant d'abandonner. */
 const HOME_POLL_INTERVAL_MS = 5_000;
 const HOME_POLL_ATTEMPTS = 24;
-
-/**
- * Tolérance sur l'écart entre l'horloge du téléphone et celle du serveur Tuya.
- *
- * La date d'activation vient du serveur, l'instant de référence du téléphone.
- * Quelques secondes de décalage suffiraient à faire manquer l'appareil, et ce
- * rendez-vous manqué se lirait comme un échec d'appairage.
- */
-const PAIRING_CLOCK_SLACK_S = 60;
 
 export function useTuyaPairing() {
   const { home } = useHome();
@@ -65,7 +59,7 @@ export function useTuyaPairing() {
    */
   useEffect(() => {
     const subscription = TuyaPairing.onTrace(({ message }) => {
-      console.log('[Tuya]', message);
+      if (__DEV__) console.log('[Tuya]', message);
     });
     return () => subscription?.remove();
   }, []);
@@ -136,10 +130,7 @@ export function useTuyaPairing() {
     try {
       await TuyaPairing.startScan();
     } catch (error) {
-      setState({
-        step: 'failed',
-        message: error instanceof Error ? error.message : 'La recherche a échoué.',
-      });
+      setState({ step: 'failed', ...describePairingError(error, 'La recherche a échoué.') });
     }
   }, [cleanup]);
 
@@ -172,9 +163,7 @@ export function useTuyaPairing() {
       // Activé depuis le lancement de la tentative : c'est ce qui distingue
       // l'appareil qu'on vient d'appairer de ceux déjà présents. Chercher un
       // identifiant inconnu ne marchait que pour un tout premier appairage.
-      const added = devices.find(
-        (device) => (device.activeTime ?? 0) >= startedAt - PAIRING_CLOCK_SLACK_S,
-      );
+      const added = findAddedDevice(devices, startedAt);
       if (added && watching.current) {
         watching.current = false;
         if (attempted.current) void saveWifiCredentials(attempted.current);
@@ -235,7 +224,7 @@ export function useTuyaPairing() {
               setState({ step: 'found', device: found });
             }),
             TuyaPairing.onPairingError((error) =>
-              setState({ step: 'failed', message: error.message }),
+              setState({ step: 'failed', ...describePairingError(error, 'L’appairage a échoué.') }),
             ),
           ].filter((s): s is { remove: () => void } => s !== null),
         );
@@ -254,10 +243,7 @@ export function useTuyaPairing() {
         setState({ step: 'pairing', progress: 'connecting' });
         watchHome(homeId, startedAt);
       } catch (error) {
-        setState({
-          step: 'failed',
-          message: error instanceof Error ? error.message : 'L’appairage a échoué.',
-        });
+        setState({ step: 'failed', ...describePairingError(error, 'L’appairage a échoué.') });
       }
     },
     [home, integrations.appCredentials],
@@ -281,6 +267,13 @@ export function useTuyaPairing() {
 
   /** Réseaux que l'appareil capte lui-même — liste vide s'il ne sait pas répondre. */
   const networksNearDevice = useCallback((uuid: string) => TuyaPairing.queryWifiList(uuid), []);
+
+  // Une conclusion se sent autant qu'elle se voit : l'utilisateur regarde souvent
+  // l'appareil, pas l'écran.
+  useEffect(() => {
+    if (state.step === 'found') haptic.success();
+    else if (state.step === 'failed') haptic.error();
+  }, [state.step]);
 
   return {
     state,

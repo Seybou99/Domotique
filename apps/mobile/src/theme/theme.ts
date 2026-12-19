@@ -18,6 +18,10 @@ export type Theme = {
   text: string;
   textSecondary: string;
   textMuted: string;
+  /** Variantes lisibles en texte (AA) des accents, quand l'aplat ne l'est pas. */
+  energyText: string;
+  networkText: string;
+  dangerText: string;
 
   /** Ambre — lumière, chauffage, consommation, CTA principaux. */
   energy: string;
@@ -52,6 +56,9 @@ export const darkTheme: Theme = {
   text: palette.textPrimary,
   textSecondary: palette.textSecondary,
   textMuted: palette.textMuted,
+  energyText: palette.amber,
+  networkText: palette.teal,
+  dangerText: '#EE6A5F',
 
   energy: palette.amber,
   energySoft: alpha.amberSoft,
@@ -89,7 +96,10 @@ export const lightTheme: Theme = {
 
   text: '#141A22',
   textSecondary: '#5A6774',
-  textMuted: '#8A96A3',
+  textMuted: '#627080',
+  energyText: '#8F5A06',
+  networkText: '#16706C',
+  dangerText: '#C4392E',
 
   energy: palette.amber,
   energySoft: 'rgba(232, 163, 61, 0.16)',

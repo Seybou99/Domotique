@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { CapabilityState, ChangeOrigin } from '@domotique/contract';
 import {
@@ -13,14 +13,14 @@ import {
   Txt,
   VerticalLevelSlider,
 } from '../../src/components';
-import { Screen, messageFor } from '../../src/screens/shared';
+import { Screen } from '../../src/screens/shared';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { radius, space } from '../../src/theme/tokens';
+import { useUndoableRemove } from '../../src/api/undoableRemove';
 import { useHome } from '../../src/api/HomeProvider';
 import {
   useDeviceEnergy,
   useDeviceHistory,
-  useDeviceMutations,
   useHomeState,
   useSendCommand,
   type EnergyRange,
@@ -35,8 +35,7 @@ export default function DeviceDetail() {
   const state = useHomeState(home?.id);
   const history = useDeviceHistory(id);
   const { send } = useSendCommand(home?.id);
-  const deviceMutations = useDeviceMutations(home?.id);
-  const [removeError, setRemoveError] = useState<string | null>(null);
+  const { removeDevice } = useUndoableRemove(home?.id);
 
   const device = state.data?.devices.find((d) => d.id === id);
   const room = state.data?.rooms.find((r) => r.id === device?.room_id);
@@ -195,12 +194,6 @@ export default function DeviceDetail() {
             )}
           </View>
 
-          {removeError && (
-            <Card tint="danger">
-              <Txt variant="caption">{removeError}</Txt>
-            </Card>
-          )}
-
           {/* Retirer un appareil est irréversible côté foyer, mais sans effet sur
               l'appareil lui-même : il reste appairé chez son fabricant, et se
               réimporte depuis « Compte connecté ». Le dire évite de croire qu'on
@@ -217,7 +210,6 @@ export default function DeviceDetail() {
               label="Retirer l’appareil"
               variant="danger"
               full
-              loading={deviceMutations.remove.isPending}
               onPress={confirmRemove}
             />
           </Card>
@@ -228,18 +220,9 @@ export default function DeviceDetail() {
 
   function confirmRemove() {
     if (!device) return;
-    Alert.alert(`Retirer « ${device.name} » ?`, 'L’appareil quittera ce foyer et ses scénarios.', [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Retirer',
-        style: 'destructive',
-        onPress: () =>
-          deviceMutations.remove
-            .mutateAsync(device.id)
-            .then(() => router.back())
-            .catch((caught: unknown) => setRemoveError(messageFor(caught))),
-      },
-    ]);
+    // Pas de boîte de confirmation : l'appareil disparaît, avec six secondes pour annuler.
+    removeDevice({ id: device.id, name: device.name });
+    router.back();
   }
 }
 

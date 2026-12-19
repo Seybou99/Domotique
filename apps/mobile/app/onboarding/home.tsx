@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -59,12 +59,13 @@ export default function CreateHome() {
   const input = {
     height: 52,
     borderRadius: radius.control,
+    borderCurve: 'continuous',
     backgroundColor: t.surfaceSunken,
     borderWidth: 1,
     borderColor: t.lineStrong,
     paddingHorizontal: space.md,
     color: t.text,
-    fontFamily: font.body.regular,
+    ...font.body.regular,
     fontSize: fontSize.body,
   } as const;
 
@@ -98,6 +99,7 @@ export default function CreateHome() {
                 value={name}
                 onChangeText={setName}
                 placeholder="Maison des Lilas"
+        accessibilityLabel="Maison des Lilas"
                 placeholderTextColor={t.textMuted}
                 autoFocus
                 style={input}
@@ -110,6 +112,7 @@ export default function CreateHome() {
                 value={address}
                 onChangeText={setAddress}
                 placeholder="12 rue des Lilas, Paris"
+        accessibilityLabel="12 rue des Lilas, Paris"
                 placeholderTextColor={t.textMuted}
                 style={input}
               />

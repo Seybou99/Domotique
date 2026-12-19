@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { Bell } from 'lucide-react-native';
 import type { Alert } from '@domotique/contract';
@@ -50,8 +49,7 @@ export default function Alerts() {
         <EmptyState
           icon={Bell}
           title="Aucun événement pour l’instant"
-          actionLabel="Rafraîchir"
-          onAction={() => void alerts.refetch()}
+          hint="Les pannes et les alertes de vos appareils apparaîtront ici. Tirez vers le bas pour actualiser."
         />
       ) : (
         <View style={{ gap: space.sm }}>

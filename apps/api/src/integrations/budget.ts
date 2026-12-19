@@ -33,7 +33,20 @@ export class CallBudget {
     private readonly limiter: RateLimiter,
     private readonly provider: string,
     private readonly limits: BudgetLimits = DEFAULT_LIMITS,
+    /** Notifié à chaque appel refusé — alimente les métriques (CDC §6.5). */
+    private readonly onDenied?: (scope: 'global' | 'account') => void,
   ) {}
+
+  /** Consommation du budget global dans la fenêtre courante (CDC §6.5, §9). */
+  async usage(): Promise<{ used: number; limit: number; remaining: number; windowS: number }> {
+    const used = await this.limiter.peek(`budget:${this.provider}`);
+    return {
+      used,
+      limit: this.limits.global,
+      remaining: Math.max(0, this.limits.global - used),
+      windowS: this.limits.windowS,
+    };
+  }
 
   /**
    * Réserve un appel. Renvoie le nombre de secondes à attendre si le budget est
@@ -49,13 +62,18 @@ export class CallBudget {
       this.limits.global,
       this.limits.windowS,
     );
-    if (globalWait !== null) return globalWait;
+    if (globalWait !== null) {
+      this.onDenied?.('global');
+      return globalWait;
+    }
 
-    return this.limiter.hit(
+    const accountWait = await this.limiter.hit(
       `budget:${this.provider}:${accountId}`,
       this.limits.perAccount,
       this.limits.windowS,
     );
+    if (accountWait !== null) this.onDenied?.('account');
+    return accountWait;
   }
 
   /** Variante qui lève — pour les appels déclenchés par une action utilisateur. */

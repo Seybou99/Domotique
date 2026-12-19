@@ -130,6 +130,9 @@ model DeviceUnit {
 
   online        Boolean   @default(false)
   lastHeartbeat DateTime?
+  /// Posé quand le foyer a été averti que le boîtier ne répond plus ; remis à `null`
+  /// au retour du signal. Sert de verrou : une seule alerte par panne (§9).
+  offlineAlertedAt DateTime?
   agentVersion  String?
   createdAt     DateTime  @default(now())
 
@@ -255,7 +258,7 @@ model Command {
 /// migration, puis convertie par la migration SQL `partition_state_changes`.
 /// Ne jamais requêter sans borne de temps.
 model StateChange {
-  id        BigInt   @id @default(autoincrement())
+  id        BigInt   @default(autoincrement())
   deviceId  String   @db.Uuid
   type      String
   value     Json
@@ -264,6 +267,8 @@ model StateChange {
   originId   String? @db.Uuid
   at         DateTime @default(now())
 
+  /// La clé primaire inclut `at` : PostgreSQL l'exige pour une table partitionnée.
+  @@id([id, at])
   @@index([deviceId, at])
   @@map("state_changes")
 }

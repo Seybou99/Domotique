@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { Pressable, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { HIT_SLOP_MIN, motion, radius } from '../theme/tokens';
+import { haptic } from '../lib/haptics';
 
 const W = 56;
 const H = 32;
@@ -75,7 +76,10 @@ export function Toggle({
   return (
     <Pressable
       disabled={disabled}
-      onPress={() => onValueChange?.(!value)}
+      onPress={() => {
+        haptic.selection();
+        onValueChange?.(!value);
+      }}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled, busy: pending }}
       accessibilityLabel={accessibilityLabel}

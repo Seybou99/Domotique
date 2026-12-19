@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -56,13 +56,14 @@ export default function Manual() {
   const input = {
     height: 52,
     borderRadius: radius.control,
+    borderCurve: 'continuous',
     backgroundColor: t.surfaceSunken,
     borderWidth: 1,
     borderColor: t.lineStrong,
     paddingHorizontal: space.md,
     color: t.text,
     // Mono : ce sont des identifiants techniques, et le O se distingue du 0.
-    fontFamily: font.mono.regular,
+    ...font.mono.regular,
     fontSize: fontSize.body,
   } as const;
 
@@ -91,6 +92,7 @@ export default function Manual() {
                 value={serial}
                 onChangeText={setSerial}
                 placeholder="DMT-XXXXXXXX"
+        accessibilityLabel="DMT-XXXXXXXX"
                 placeholderTextColor={t.textMuted}
                 autoCapitalize="characters"
                 autoCorrect={false}
@@ -105,6 +107,7 @@ export default function Manual() {
                 value={code}
                 onChangeText={setCode}
                 placeholder="XXXXXXXXXX"
+        accessibilityLabel="XXXXXXXXXX"
                 placeholderTextColor={t.textMuted}
                 autoCapitalize="characters"
                 autoCorrect={false}

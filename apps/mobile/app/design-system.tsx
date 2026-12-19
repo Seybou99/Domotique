@@ -347,6 +347,7 @@ function Swatch({ color, label }: { color: string; label: string }) {
           width: 68,
           height: 48,
           borderRadius: radius.control,
+          borderCurve: 'continuous',
           backgroundColor: color,
           borderWidth: 1,
           borderColor: t.lineStrong,

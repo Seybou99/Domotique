@@ -1,3 +1,5 @@
+import type { TextStyle } from 'react-native';
+
 /**
  * Design tokens — « Veille active »
  *
@@ -19,7 +21,7 @@ export const palette = {
 
   textPrimary: '#F4F6F8',
   textSecondary: '#9AA6B2',
-  textMuted: '#64707E',
+  textMuted: '#818D9A', // 4,6:1 sur les surfaces sombres (AA)
 
   amber: '#E8A33D', // lumière / énergie
   amberInk: '#241A0C', // texte sur aplat ambre
@@ -73,26 +75,36 @@ export const fontSize = {
 
 export const lineHeightRatio = 1.4;
 
+/**
+ * Police système (SF Pro sur iOS) : elle porte déjà le réglage optique selon la
+ * taille, les chiffres tabulaires et la prise en charge du texte dynamique. Les
+ * graisses sont donc des `fontWeight`, et non des familles à charger.
+ * Les valeurs techniques gardent la même police avec des chiffres tabulaires, ce
+ * qui aligne les colonnes sans recourir à une chasse fixe d'allure « terminal ».
+ */
 export const font = {
   display: {
-    semibold: 'SpaceGrotesk_600SemiBold',
-    bold: 'SpaceGrotesk_700Bold',
+    semibold: { fontWeight: '600' },
+    bold: { fontWeight: '700' },
   },
   body: {
-    regular: 'Inter_400Regular',
-    medium: 'Inter_500Medium',
-    semibold: 'Inter_600SemiBold',
+    regular: { fontWeight: '400' },
+    medium: { fontWeight: '500' },
+    semibold: { fontWeight: '600' },
   },
   mono: {
-    regular: 'JetBrainsMono_400Regular',
-    medium: 'JetBrainsMono_500Medium',
+    regular: { fontWeight: '400', fontVariant: ['tabular-nums'] },
+    medium: { fontWeight: '500', fontVariant: ['tabular-nums'] },
   },
-} as const;
+} as const satisfies Record<string, Record<string, TextStyle>>;
 
-/** Mouvement (doc §5) — un seul élément animé en continu : le breathing ring. */
+/** Mouvement (doc §5) — en continu : le breathing ring, et le radar pendant une recherche. */
 export const motion = {
   breathDuration: 3000, // ms par cycle, jamais plus rapide
   transition: 200, // transitions d'écran et de contrôle
+  pressScale: 0.97, // échelle d'un élément pressé
+  pressSpring: { duration: 250, dampingRatio: 1 }, // critique : aucun rebond
+  radarDuration: 2400, // ms par tour du radar de recherche (RadarSweep, seule autre boucle)
   pendingThreshold: 400, // au-delà, on affiche l'état « en cours »
 } as const;
 

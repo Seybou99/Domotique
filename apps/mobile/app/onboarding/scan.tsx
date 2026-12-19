@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -105,6 +105,7 @@ export default function Scan() {
             width: 240,
             height: 240,
             borderRadius: radius.card,
+            borderCurve: 'continuous',
             borderWidth: 2,
             borderColor: t.energy,
           }}

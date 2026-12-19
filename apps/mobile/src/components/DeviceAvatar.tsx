@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { BreathingRing } from './BreathingRing';

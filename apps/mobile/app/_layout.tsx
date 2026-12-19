@@ -1,24 +1,15 @@
-import React from 'react';
-import { View } from 'react-native';
 import { Stack } from 'expo-router';
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useFonts } from 'expo-font';
-// Import par sous-chemin, et pas depuis la racine du paquet : importer
-// `@expo-google-fonts/inter` embarque les 18 graisses dans le binaire. Ici on
-// n'embarque que les 7 fichiers réellement utilisés par la charte.
-import SpaceGrotesk_600SemiBold from '@expo-google-fonts/space-grotesk/600SemiBold/SpaceGrotesk_600SemiBold.ttf';
-import SpaceGrotesk_700Bold from '@expo-google-fonts/space-grotesk/700Bold/SpaceGrotesk_700Bold.ttf';
-import Inter_400Regular from '@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf';
-import Inter_500Medium from '@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf';
-import Inter_600SemiBold from '@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf';
-import JetBrainsMono_400Regular from '@expo-google-fonts/jetbrains-mono/400Regular/JetBrainsMono_400Regular.ttf';
-import JetBrainsMono_500Medium from '@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { SessionProvider } from '../src/api/session';
 import { HomeProvider } from '../src/api/HomeProvider';
+import { ToastProvider } from '../src/components/Toast';
+import { installGlobalErrorHandler, reportError } from '../src/lib/crashReporting';
+import { ErrorState } from '../src/components';
 
 /**
  * Deux tentatives sur les erreurs réseau, aucune sur les erreurs applicatives :
@@ -27,6 +18,10 @@ import { HomeProvider } from '../src/api/HomeProvider';
  */
 const queryClient = new QueryClient({
   defaultOptions: {
+    // Une commande n'est jamais mise en attente puis rejouée au retour du réseau :
+    // l'utilisateur a vu l'échec, et la rejouer plus tard allumerait une lampe qu'il
+    // a déjà rallumée à la main. Pas de nouvelle tentative non plus.
+    mutations: { retry: false, networkMode: 'always' },
     queries: {
       retry: (failureCount, error) => {
         const status = (error as { status?: number }).status;
@@ -37,6 +32,19 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+installGlobalErrorHandler();
+
+/** Filet d'expo-router : une erreur de rendu affiche cet écran au lieu de fermer l'app. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  reportError(error, { source: 'boundary' });
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 16, backgroundColor: theme.bg }}>
+      <ErrorState message="Un problème est survenu dans l’application." onRetry={retry} />
+    </View>
+  );
+}
 
 function Root() {
   const t = useTheme();
@@ -56,25 +64,16 @@ function Root() {
 }
 
 export default function Layout() {
-  const [loaded] = useFonts({
-    SpaceGrotesk_600SemiBold,
-    SpaceGrotesk_700Bold,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    JetBrainsMono_400Regular,
-    JetBrainsMono_500Medium,
-  });
-
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#141A22' }}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <SessionProvider>
             <HomeProvider>
-              <ThemeProvider initialMode="dark">
-                {/* Fond peint avant le chargement des polices : pas de flash blanc. */}
-                {loaded ? <Root /> : <View style={{ flex: 1, backgroundColor: '#141A22' }} />}
+              <ThemeProvider>
+                <ToastProvider>
+                  <Root />
+                </ToastProvider>
               </ThemeProvider>
             </HomeProvider>
           </SessionProvider>

@@ -35,6 +35,8 @@ si `NODE_ENV=production` sans Redis.
 | `integrations` | liaison OAuth, découverte, import, déliaison ; jetons chiffrés au repos |
 | `alerts` | fil filtrable, lecture, préférences par catégorie et par appareil, jetons push |
 
+| `ops` | `/metrics` (Prometheus, protégé par `METRICS_TOKEN`), alerte de boîtier hors ligne, partitions mensuelles de l'historique + purge à 90 jours, instantané périodique de l'état chaud |
+
 **Les 49 routes du contrat sont servies.** Le test `couverture du contrat` le vérifie à chaque
 exécution : il échoue si une route déclarée cesse d'être servie.
 
@@ -277,3 +279,24 @@ même IP, le même secret, renvoient `1114` sur un endpoint et un jeton valide s
 - Le **connecteur** Tuya (envoi de commandes, réception des changements d'état) reste à écrire :
   seul le fournisseur existe.
 - La limitation de débit n'est posée que sur le claim ; elle reste à généraliser aux autres routes.
+
+
+## Exploitation
+
+- **Migrations à appliquer avant de relancer l'API** : `npx prisma migrate deploy`. Elles ajoutent
+  `device_units.offlineAlertedAt` et convertissent `state_changes` en table partitionnée par mois
+  (clé primaire `(id, at)`). La conversion a été validée sur la base de développement dans une
+  transaction annulée ; elle copie les lignes existantes.
+- **Métriques** : `GET /metrics` avec `Authorization: Bearer $METRICS_TOKEN`. Volume et latence par
+  route, appels et erreurs par connecteur, budget d'appels consommé / restant, boîtiers en ligne.
+  Les compteurs sont par instance, les jauges (base, budget) sont globales.
+- **Boîtier silencieux** : au-delà de `UNIT_OFFLINE_ALERT_AFTER_S`, il est marqué hors ligne et le
+  foyer reçoit **une** alerte `connectivity` ; une seconde, informative, au retour du signal.
+  Aucun écrivain de `lastHeartbeat` n'existe tant que l'agent MQTT n'est pas construit : la
+  surveillance est prête, mais ne se déclenchera qu'avec un boîtier (ou le simulateur) qui bat.
+- **Historique** : les partitions du mois courant et des deux suivants sont créées au démarrage,
+  puis chaque heure ; les mois entièrement antérieurs à `STATE_RETENTION_DAYS` sont supprimés d'un
+  bloc, le mois à cheval l'est ligne à ligne.
+- **État chaud** : les dernières valeurs sont reportées dans `capabilities.snapshotValue` toutes les
+  `STATE_SNAPSHOT_INTERVAL_S` secondes (une écriture par capacité et par période). Après une perte
+  de Redis, la lecture retombe dessus, avec sa date.

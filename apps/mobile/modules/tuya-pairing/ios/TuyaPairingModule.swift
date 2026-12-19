@@ -25,6 +25,22 @@ import CoreLocation
  */
 
 /**
+ Message lisible d'une erreur renvoyée par le SDK.
+
+ Le SDK Tuya déclare des `NSError *` mais en passe parfois d'autres objets
+ (chaîne, dictionnaire) à ses rappels d'échec. Appeler `localizedDescription`
+ dessus lève « unrecognized selector » et tue l'application — c'était le plantage
+ à l'ajout d'un appareil. On ne s'y fie donc jamais directement.
+ */
+private func describe(_ error: Error?) -> String? {
+  guard let error else { return nil }
+  let object = error as AnyObject
+  if let nsError = object as? NSError { return nsError.localizedDescription }
+  let text = "\(object)"
+  return text.isEmpty ? nil : text
+}
+
+/**
  Relais des delegates Objective-C.
 
  `ThingSmartBLEManagerDelegate` et `ThingSmartBLEWifiActivatorDelegate` exigent un
@@ -47,7 +63,7 @@ private final class BLERelay: NSObject, ThingSmartBLEManagerDelegate, ThingSmart
    quitté sa fenêtre d'association — sans lui, l'appairage semble se perdre.
    */
   func bleWifiActivator(_ activator: ThingSmartBLEWifiActivator, notConfigStateWithError error: Error) {
-    onTrace?("notConfigState : \(error.localizedDescription)")
+    onTrace?("notConfigState : \(describe(error) ?? "inconnue")")
   }
 
   func didDiscoveryDevice(withDeviceInfo deviceInfo: ThingBLEAdvModel) {
@@ -64,7 +80,7 @@ private final class BLERelay: NSObject, ThingSmartBLEManagerDelegate, ThingSmart
     error: Error?
   ) {
     onTrace?(
-      "didReceiveBLEWifiConfigDevice : device=\(deviceModel?.devId ?? "nil") error=\(error?.localizedDescription ?? "nil")"
+      "didReceiveBLEWifiConfigDevice : device=\(deviceModel?.devId ?? "nil") error=\(describe(error) ?? "nil")"
     )
     onPaired?(deviceModel, error)
   }
@@ -185,6 +201,12 @@ public class TuyaPairingModule: Module {
       }
       ThingSmartSDK.sharedInstance().start(withAppKey: key, secretKey: secret)
 
+      // Réveille le Bluetooth dès le démarrage : l'état n'est connu qu'après un
+      // premier échange avec iOS, autant qu'il soit prêt avant la première recherche.
+      DispatchQueue.main.async {
+        ThingSmartBLEManager.sharedInstance().delegate = self.relay
+      }
+
       // Les journaux internes du SDK, en développement seulement : lui seul sait
       // dire pourquoi une association n'aboutit pas, et il ne le rapporte par
       // aucun rappel. Visibles dans la console Xcode.
@@ -247,7 +269,7 @@ public class TuyaPairingModule: Module {
           promise.resolve(["uid": ThingSmartUser.sharedInstance().uid])
         },
         failure: { error in
-          promise.reject("TUYA_SIGNIN_FAILED", error?.localizedDescription ?? "Connexion Tuya impossible")
+          promise.reject("TUYA_SIGNIN_FAILED", describe(error) ?? "Connexion Tuya impossible")
         }
       )
     }
@@ -273,11 +295,11 @@ public class TuyaPairingModule: Module {
             promise.resolve(["homeId": homeId])
           },
           failure: { error in
-            promise.reject("TUYA_HOME_FAILED", error?.localizedDescription ?? "Foyer Tuya indisponible")
+            promise.reject("TUYA_HOME_FAILED", describe(error) ?? "Foyer Tuya indisponible")
           }
         )
       }, failure: { error in
-        promise.reject("TUYA_HOME_FAILED", error?.localizedDescription ?? "Foyers Tuya illisibles")
+        promise.reject("TUYA_HOME_FAILED", describe(error) ?? "Foyers Tuya illisibles")
       })
     }
 
@@ -294,14 +316,25 @@ public class TuyaPairingModule: Module {
         self.seen.removeAll()
         let manager = ThingSmartBLEManager.sharedInstance()
         manager.delegate = self.relay
-        guard manager.isPoweredOn else {
-          promise.reject("BLE_OFF", "Le Bluetooth est désactivé sur cet appareil.")
-          return
+        // Au premier accès, le SDK n'a pas encore reçu l'état du Bluetooth :
+        // `isPoweredOn` vaut `false` le temps que iOS le communique, ce qui
+        // faisait échouer la première recherche à tort. On attend donc un
+        // court instant avant de conclure que le Bluetooth est coupé.
+        var attempts = 0
+        func startWhenReady() {
+          if manager.isPoweredOn {
+            // `true` : on vide le cache du SDK, sinon un appareil appairé puis
+            // réinitialisé ne réapparaîtrait pas.
+            manager.startListening(true)
+            promise.resolve(nil)
+          } else if attempts < 15 {
+            attempts += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { startWhenReady() }
+          } else {
+            promise.reject("BLE_OFF", "Le Bluetooth est désactivé sur cet appareil.")
+          }
         }
-        // `true` : on vide le cache du SDK, sinon un appareil appairé puis
-        // réinitialisé ne réapparaîtrait pas.
-        manager.startListening(true)
-        promise.resolve(nil)
+        startWhenReady()
       }
     }
 
@@ -324,7 +357,7 @@ public class TuyaPairingModule: Module {
       DispatchQueue.main.async {
         self.relay.onWifiList = { list, _, error in
           if let error {
-            promise.reject("TUYA_WIFI_LIST_FAILED", error.localizedDescription)
+            promise.reject("TUYA_WIFI_LIST_FAILED", describe(error) ?? "Liste des réseaux indisponible")
             return
           }
           // Le SDK renvoie des dictionnaires : on ne garde que le nom, seul
@@ -338,7 +371,7 @@ public class TuyaPairingModule: Module {
         // Le succès signale seulement que la demande est partie ; la liste, elle,
         // arrive par le delegate.
         self.activator.connectAndQueryWifiList(withUUID: uuid, success: {}) { error in
-          promise.reject("TUYA_WIFI_LIST_FAILED", error?.localizedDescription ?? "Liste des réseaux indisponible")
+          promise.reject("TUYA_WIFI_LIST_FAILED", describe(error) ?? "Liste des réseaux indisponible")
         }
       }
     }
@@ -357,7 +390,7 @@ public class TuyaPairingModule: Module {
         self.relay.onPaired = { [weak self] deviceModel, error in
           guard let self else { return }
           if let error {
-            self.sendEvent("onPairingError", ["message": error.localizedDescription])
+            self.sendEvent("onPairingError", ["message": describe(error) ?? "Appairage impossible."])
             return
           }
           // Ni appareil ni erreur : le SDK rend la main sans rien conclure. Le
@@ -429,7 +462,7 @@ public class TuyaPairingModule: Module {
         self.relay.onTrace?("homeDevices : \(devices.count) appareil(s)")
         promise.resolve(devices)
       }, failure: { error in
-        promise.reject("TUYA_HOME_DEVICES_FAILED", error?.localizedDescription ?? "Foyer illisible")
+        promise.reject("TUYA_HOME_DEVICES_FAILED", describe(error) ?? "Foyer illisible")
       })
     }
 

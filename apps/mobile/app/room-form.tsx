@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { RoomIcon } from '@domotique/contract';
 import { Button, Card, ScreenHeader, Txt } from '../src/components';
@@ -8,6 +8,7 @@ import { renderIcon, roomIcons } from '../src/lib/icons';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { font, fontSize, radius, space } from '../src/theme/tokens';
 import { useHome } from '../src/api/HomeProvider';
+import { useUndoableRemove } from '../src/api/undoableRemove';
 import { useDeviceMutations, useHomeState, useRoomMutations } from '../src/api/hooks';
 
 const ICONS: { key: RoomIcon; label: string }[] = [
@@ -32,6 +33,7 @@ export default function RoomForm() {
   const { home } = useHome();
   const state = useHomeState(home?.id);
   const rooms = useRoomMutations(home?.id);
+  const { removeRoom } = useUndoableRemove(home?.id);
   const devices = useDeviceMutations(home?.id);
 
   const existing = state.data?.rooms.find((r) => r.id === id);
@@ -86,23 +88,8 @@ export default function RoomForm() {
 
   function confirmDelete() {
     if (!existing) return;
-    Alert.alert(
-      `Supprimer « ${existing.name} » ?`,
-      'Les appareils de cette pièce ne sont pas supprimés : ils se retrouvent sans pièce.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Supprimer',
-          style: 'destructive',
-          onPress: () => {
-            rooms.remove
-              .mutateAsync(existing.id)
-              .then(() => router.back())
-              .catch((caught: unknown) => setError(messageFor(caught)));
-          },
-        },
-      ],
-    );
+    removeRoom({ id: existing.id, name: existing.name });
+    router.back();
   }
 
   return (
@@ -120,17 +107,19 @@ export default function RoomForm() {
           value={name}
           onChangeText={setName}
           placeholder="Salon, Cuisine, Chambre…"
+        accessibilityLabel="Salon, Cuisine, Chambre…"
           placeholderTextColor={t.textMuted}
           autoFocus={!isEdit}
           style={{
             height: 52,
             borderRadius: radius.control,
+            borderCurve: 'continuous',
             backgroundColor: t.surfaceSunken,
             borderWidth: 1,
             borderColor: t.lineStrong,
             paddingHorizontal: space.md,
             color: t.text,
-            fontFamily: font.body.regular,
+            ...font.body.regular,
             fontSize: fontSize.body,
           }}
         />
@@ -154,6 +143,7 @@ export default function RoomForm() {
                   width: 64,
                   height: 64,
                   borderRadius: radius.control,
+                  borderCurve: 'continuous',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 4,

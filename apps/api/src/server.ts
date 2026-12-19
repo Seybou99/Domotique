@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
@@ -45,6 +46,33 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
 
   app.get('/health', async () => ({ status: 'ok' }));
 
+  // Latence et volume par route (gabarit, pas URL réelle : pas d'explosion de cardinalité).
+  app.addHook('onResponse', async (request, reply) => {
+    const route = request.routeOptions?.url ?? 'inconnue';
+    if (route === '/metrics') return;
+    const labels = {
+      method: request.method,
+      route,
+      status: `${Math.floor(reply.statusCode / 100)}xx`,
+    };
+    ctx.metrics.inc('http_requests_total', labels);
+    ctx.metrics.observe('http_request_duration_seconds', labels, reply.elapsedTime / 1000);
+  });
+
+  /**
+   * Métriques (CDC §9). Protégées par jeton : elles révèlent la charge, les
+   * routes et l'état de la flotte. Sans `METRICS_TOKEN`, ouvertes en
+   * développement seulement.
+   */
+  app.get('/metrics', async (request, reply) => {
+    const expected = ctx.env.METRICS_TOKEN;
+    if (!expected && ctx.env.NODE_ENV === 'production') return reply.code(404).send();
+    if (expected && !tokenMatches(request.headers.authorization, expected)) {
+      return reply.code(401).send();
+    }
+    return reply.type('text/plain; version=0.0.4').send(await ctx.metrics.render());
+  });
+
   registerAuthRoutes(app, ctx);
   registerHomeRoutes(app, ctx);
   registerRoomRoutes(app, ctx);
@@ -56,6 +84,13 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   registerRealtime(app, ctx);
 
   return app;
+}
+
+/** Comparaison en temps constant : on ne laisse pas deviner le jeton octet par octet. */
+export function tokenMatches(header: string | undefined, expected: string): boolean {
+  const given = Buffer.from((header ?? '').replace(/^Bearer /i, ''));
+  const wanted = Buffer.from(expected);
+  return given.length === wanted.length && timingSafeEqual(given, wanted);
 }
 
 export function redactToken(url: string): string {

@@ -1,5 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, View, type ViewStyle } from 'react-native';
+import { PressableScale } from './PressableScale';
 import { useTheme } from '../theme/ThemeProvider';
 import { Txt } from './Txt';
 import { HIT_SLOP_MIN, radius, space } from '../theme/tokens';
@@ -44,14 +45,14 @@ export function Button({
   }[variant];
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      style={({ pressed }) => [
+      style={[
         {
           minHeight: HIT_SLOP_MIN + 8,
           alignSelf: full ? 'stretch' : 'flex-start',
@@ -61,10 +62,11 @@ export function Button({
           gap: space.sm + 2,
           paddingHorizontal: space.lg,
           borderRadius: radius.control,
+          borderCurve: 'continuous',
           backgroundColor: spec.bg,
-          borderWidth: 1,
+          borderWidth: variant === 'primary' || variant === 'ghost' ? 0 : 1,
           borderColor: spec.border,
-          opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+          opacity: disabled ? 0.45 : 1,
         },
         style,
       ]}
@@ -73,7 +75,7 @@ export function Button({
       <Txt variant="bodyStrong" style={{ color: spec.fg }}>
         {label}
       </Txt>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -98,12 +100,12 @@ export function IconButton({
   const border = { primary: 'transparent', secondary: t.lineStrong, ghost: 'transparent' }[variant];
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       hitSlop={Math.max(0, (HIT_SLOP_MIN - size) / 2)}
-      style={({ pressed }) => [
+      style={[
         {
           width: size,
           height: size,
@@ -113,13 +115,12 @@ export function IconButton({
           backgroundColor: bg,
           borderWidth: 1,
           borderColor: border,
-          opacity: pressed ? 0.85 : 1,
         },
         style,
       ]}
     >
       {icon}
-    </Pressable>
+    </PressableScale>
   );
 }
 

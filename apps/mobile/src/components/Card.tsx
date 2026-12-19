@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, View, type PressableProps, type ViewStyle } from 'react-native';
+import { View, type PressableProps, type ViewStyle } from 'react-native';
+import { PressableScale } from './PressableScale';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius, space } from '../theme/tokens';
 
@@ -29,7 +30,7 @@ export function Card({
   tint = 'none',
   padding = space.md,
   radius: r = radius.card,
-  bordered = true,
+  bordered = false,
   style,
   onPress,
   onLongPress,
@@ -57,8 +58,9 @@ export function Card({
   const base: ViewStyle = {
     backgroundColor: tintBg ?? bg,
     borderRadius: r,
+    borderCurve: 'continuous',
     padding,
-    borderWidth: bordered ? 1 : 0,
+    borderWidth: bordered || tint !== 'none' ? 1 : 0,
     borderColor: tintBorder ?? t.line,
   };
 
@@ -67,15 +69,16 @@ export function Card({
   }
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      style={({ pressed }) => [base, pressed && { opacity: 0.85 }, style]}
+      style={[base, style]}
+      scaleTo={0.985}
     >
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }

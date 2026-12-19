@@ -18,6 +18,8 @@ const ctx = createContext(env);
 const stopConnectors = ctx.devices.start();
 const stopPairing = ctx.pairing.start();
 const stopScheduler = ctx.scheduler.start();
+const stopMaintenance = ctx.maintenance.start();
+const stopSnapshots = ctx.snapshots.start(env.STATE_SNAPSHOT_INTERVAL_S);
 const app = await buildServer(ctx);
 
 await app.listen({ port: env.PORT, host: '0.0.0.0' });
@@ -46,6 +48,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopConnectors();
     stopPairing();
     stopScheduler();
+    stopMaintenance();
+    stopSnapshots();
     await app.close();
     await ctx.close();
     process.exit(0);

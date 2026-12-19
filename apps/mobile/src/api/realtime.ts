@@ -115,7 +115,10 @@ export function createRealtimeClient(config: RealtimeConfig, handlers: RealtimeH
       scheduleReconnect();
     };
 
-    socket.onerror = () => socket?.close();
+    // Pas de `close()` ici : une erreur est toujours suivie d'un `onclose`, et fermer
+    // deux fois la même socket fait émettre un second « websocketClosed » que plus
+    // aucun écouteur ne reçoit (avertissement React Native, sans gravité mais bruyant).
+    socket.onerror = () => {};
   }
 
   return {

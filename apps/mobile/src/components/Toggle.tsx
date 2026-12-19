@@ -59,6 +59,11 @@ export function Toggle({
     });
   }, [value, p]);
 
+  const scale = useSharedValue(pending ? 0.78 : 1);
+  useEffect(() => {
+    scale.value = withTiming(pending ? 0.78 : 1, { duration: motion.transition });
+  }, [pending, scale]);
+
   const trackColors = useDerivedValue(() => [t.track, on]);
 
   const trackStyle = useAnimatedStyle(() => ({
@@ -69,7 +74,7 @@ export function Toggle({
   const knobStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: p.value * (W - KNOB - PAD * 2) },
-      { scale: withTiming(pending ? 0.78 : 1, { duration: motion.transition }) },
+      { scale: scale.value },
     ],
   }));
 

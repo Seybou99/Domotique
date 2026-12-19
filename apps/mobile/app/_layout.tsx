@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { View } from 'react-native';
+import { LogBox, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -34,6 +34,11 @@ const queryClient = new QueryClient({
 });
 
 installGlobalErrorHandler();
+
+// Avertissements internes de React Native (`websocketClosed`, `onAnimatedValueUpdate`),
+// émis en développement quand un événement natif arrive après la perte de son écouteur. Sans effet sur
+// l'app, et sans source dans notre code : on évite qu'il masque les vrais messages.
+LogBox.ignoreLogs(['with no listeners registered']);
 
 /** Filet d'expo-router : une erreur de rendu affiche cet écran au lieu de fermer l'app. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {

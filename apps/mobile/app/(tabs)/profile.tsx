@@ -106,14 +106,6 @@ export default function Profile() {
             ))}
           </View>
         </Card>
-        {__DEV__ && (
-          <Button
-            label="Design system"
-            variant="secondary"
-            onPress={() => router.navigate('/design-system')}
-            full
-          />
-        )}
         <Button label="Se déconnecter" variant="danger" onPress={() => void signOut()} full />
       </View>
     </Screen>

@@ -35,3 +35,39 @@ export function useMemberMutations(homeId: string | undefined) {
 
   return { invite, remove };
 }
+
+/** Invitations reçues. Relues régulièrement : rien ne les annonce à l'invité. */
+export function useInvitations() {
+  const { api, status } = useSession();
+  return useQuery({
+    queryKey: keys.invitations,
+    enabled: status === 'signed-in',
+    queryFn: () => api.call(homesApi.invitations),
+    refetchInterval: 30_000,
+    select: (data) => data.items,
+  });
+}
+
+export function useInvitationMutations() {
+  const { api } = useSession();
+  const client = useQueryClient();
+
+  const accept = useMutation({
+    mutationFn: (homeId: string) =>
+      api.call(homesApi.acceptInvitation, { params: { home_id: homeId } }),
+    // Attendus : la navigation qui suit doit trouver le nouveau foyer.
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.homes }),
+        client.invalidateQueries({ queryKey: keys.invitations }),
+      ]),
+  });
+
+  const decline = useMutation({
+    mutationFn: (homeId: string) =>
+      api.call(homesApi.declineInvitation, { params: { home_id: homeId } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.invitations }),
+  });
+
+  return { accept, decline };
+}

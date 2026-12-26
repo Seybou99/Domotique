@@ -2,6 +2,7 @@ import { homes as homesApi, type Protocol, type EndpointResponse } from '@domoti
 
 export const keys = {
   homes: ['homes'] as const,
+  invitations: ['invitations'] as const,
   homeState: (homeId: string) => ['home-state', homeId] as const,
   automations: (homeId: string) => ['automations', homeId] as const,
   members: (homeId: string) => ['members', homeId] as const,

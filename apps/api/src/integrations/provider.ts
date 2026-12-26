@@ -66,17 +66,21 @@ export interface ThirdPartyProvider {
   refresh(refreshToken: string): Promise<ProviderTokens>;
 
   /**
-   * Appareils présents sur le compte distant (écran 2.8).
+   * Appareils présents sur le compte distant (écran 2.8), **pour un foyer**.
+   *
    * `accessToken` est `null` en mode `console` : le fournisseur utilise alors
-   * les identifiants du projet.
+   * les identifiants du projet. Ceux-ci donnent accès aux appareils de tous les
+   * clients, d'où la portée obligatoire : un fournisseur ne renvoie jamais plus
+   * que ce qu'elle désigne.
    */
-  /**
-   * @param uids Comptes techniques du SDK natif à interroger en plus du compte
-   *   lié. Les appareils appairés depuis l'application leur appartiennent, et
-   *   n'apparaissent pas dans la liste du projet.
-   */
-  listDevices(accessToken: string | null, uids?: string[]): Promise<ProviderDevice[]>;
+  listDevices(accessToken: string | null, scope: DiscoveryScope): Promise<ProviderDevice[]>;
 }
+
+export type DiscoveryScope = {
+  homeId: string;
+  /** Comptes techniques du SDK natif appartenant aux membres de ce foyer. */
+  uids: string[];
+};
 
 export class ProviderRegistry {
   private readonly providers = new Map<string, ThirdPartyProvider>();

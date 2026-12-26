@@ -145,6 +145,35 @@ export const homes = {
     params: z.object({ home_id: uuid, user_id: uuid }),
     response: ok,
   }),
+  invitations: defineEndpoint({
+    method: 'GET',
+    path: '/invitations',
+    summary: 'Invitations reçues et pas encore acceptées',
+    response: z.object({
+      items: z.array(
+        z.object({
+          home_id: uuid,
+          home_name: z.string(),
+          role: homeRole,
+          invited_at: isoDateTime,
+        }),
+      ),
+    }),
+  }),
+  acceptInvitation: defineEndpoint({
+    method: 'POST',
+    path: '/invitations/:home_id/accept',
+    summary: 'Rejoindre le foyer auquel on est invité',
+    params: z.object({ home_id: uuid }),
+    response: z.object({ home }),
+  }),
+  declineInvitation: defineEndpoint({
+    method: 'DELETE',
+    path: '/invitations/:home_id',
+    summary: 'Refuser une invitation',
+    params: z.object({ home_id: uuid }),
+    response: ok,
+  }),
 } as const;
 
 // ─────────────────────────────────────────────────────────────────────── Pièces

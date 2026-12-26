@@ -3,6 +3,9 @@ import { Redirect } from 'expo-router';
 import { useSession } from '../src/api/session';
 import { useHome } from '../src/api/HomeProvider';
 import { useTheme } from '../src/theme/ThemeProvider';
+import { space } from '../src/theme/tokens';
+import { messageFor } from '../src/api/errors';
+import { ErrorState } from '../src/components';
 
 /**
  * Aiguillage d'entrée.
@@ -15,7 +18,7 @@ import { useTheme } from '../src/theme/ThemeProvider';
  */
 export default function Index() {
   const { status } = useSession();
-  const { homes, isLoading } = useHome();
+  const { homes, isLoading, error, retry } = useHome();
   const t = useTheme();
 
   if (status === 'loading' || (status === 'signed-in' && isLoading)) {
@@ -26,5 +29,14 @@ export default function Index() {
     );
   }
   if (status !== 'signed-in') return <Redirect href="/login" />;
+  // Sans réponse du serveur, on ignore si le compte a un foyer : l'envoyer au
+  // parcours d'accueil lui ferait en créer un second.
+  if (error) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg, justifyContent: 'center', padding: space.md }}>
+        <ErrorState message={messageFor(error)} onRetry={retry} />
+      </View>
+    );
+  }
   return <Redirect href={homes.length === 0 ? '/onboarding' : '/(tabs)'} />;
 }

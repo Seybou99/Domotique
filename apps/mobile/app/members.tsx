@@ -115,7 +115,7 @@ export default function Members() {
         <Card style={{ gap: space.md }}>
           <Txt variant="card">Inviter quelqu’un</Txt>
           <Txt variant="caption" tone="secondary">
-            La personne doit déjà avoir un compte. Elle rejoint le foyer avec le rôle choisi.
+            La personne doit déjà avoir un compte. Elle rejoint le foyer après avoir accepté l’invitation.
           </Txt>
           <TextInput
             value={email}

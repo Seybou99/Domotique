@@ -179,6 +179,52 @@ export function registerHomeRoutes(app: FastifyInstance, ctx: Ctx) {
     };
   });
 
+  /**
+   * Invitations de l'utilisateur connecté.
+   *
+   * Une invitation est une appartenance sans `joinedAt` : elle n'ouvre aucun
+   * droit tant que la personne invitée ne l'a pas acceptée elle-même.
+   */
+  registerRoute(app, ctx, homesApi.invitations, async ({ userId }) => {
+    const pending = await prisma.homeMember.findMany({
+      where: { userId: userId!, joinedAt: null },
+      include: { home: true },
+      orderBy: { invitedAt: 'asc' },
+    });
+    return {
+      items: pending.map((m) => ({
+        home_id: m.homeId,
+        home_name: m.home.name,
+        role: m.role as HomeRole,
+        invited_at: m.invitedAt.toISOString(),
+      })),
+    };
+  });
+
+  registerRoute(app, ctx, homesApi.acceptInvitation, async ({ userId, params }) => {
+    // Le filtre porte sur l'utilisateur du jeton : on n'accepte que pour soi.
+    const { count } = await prisma.homeMember.updateMany({
+      where: { homeId: params.home_id, userId: userId!, joinedAt: null },
+      data: { joinedAt: new Date() },
+    });
+    if (count === 0) throw notFound('Invitation introuvable');
+
+    const member = await prisma.homeMember.findUnique({
+      where: { homeId_userId: { homeId: params.home_id, userId: userId! } },
+      include: { home: true },
+    });
+    if (!member) throw notFound('Invitation introuvable');
+    return { home: toHome(member.home, member.role as HomeRole) };
+  });
+
+  registerRoute(app, ctx, homesApi.declineInvitation, async ({ userId, params }) => {
+    const { count } = await prisma.homeMember.deleteMany({
+      where: { homeId: params.home_id, userId: userId!, joinedAt: null },
+    });
+    if (count === 0) throw notFound('Invitation introuvable');
+    return { ok: true as const };
+  });
+
   registerRoute(app, ctx, homesApi.removeMember, async ({ userId, params }) => {
     await access.requireHome(userId!, params.home_id, 'admin');
     const target = await prisma.homeMember.findUnique({

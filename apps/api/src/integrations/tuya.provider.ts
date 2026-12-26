@@ -2,7 +2,12 @@ import type { Protocol } from '@domotique/contract';
 import { TuyaClient } from '../devices/tuya/client.js';
 import { dpToCapability, type DpSpec } from '../devices/tuya/mapping.js';
 import { AppError } from '../http/errors.js';
-import type { ProviderDevice, ProviderTokens, ThirdPartyProvider } from './provider.js';
+import type {
+  DiscoveryScope,
+  ProviderDevice,
+  ProviderTokens,
+  ThirdPartyProvider,
+} from './provider.js';
 
 /**
  * Fournisseur Tuya (CDC §6.2).
@@ -25,9 +30,8 @@ export class TuyaProvider implements ThirdPartyProvider {
 
   constructor(
     private readonly client: TuyaClient,
-    private readonly accessId: string,
-    /** Doit être le même endpoint que celui du client — voir le piège dans env.ts. */
-    private readonly dataCenter: string,
+    /** Seul foyer autorisé à voir les comptes liés en console. Vide : aucun. */
+    private readonly consoleHomeId: string,
   ) {}
 
   /**
@@ -129,6 +133,10 @@ export class TuyaProvider implements ThirdPartyProvider {
    * utilisateur. On interroge avec les identifiants du projet, ce que fait le
    * client quand on ne lui passe rien.
    *
+   * **Cloisonnement.** `associated-users` renvoie les appareils de tous les
+   * comptes liés au projet, sans rien qui dise à quel foyer ils reviennent :
+   * seul le foyer désigné par `TUYA_CONSOLE_HOME_ID` interroge cette route.
+   *
    * **Deux origines, deux routes.** Les appareils appairés depuis un compte
    * Smart Life existant arrivent par `associated-users`. Ceux appairés par
    * l'application elle-même appartiennent au compte technique du SDK, et
@@ -137,14 +145,19 @@ export class TuyaProvider implements ThirdPartyProvider {
    * et liée au projet, restait introuvable par la première route.
    */
 
-  async listDevices(_accessToken: string | null, uids: string[] = []): Promise<ProviderDevice[]> {
+  async listDevices(
+    _accessToken: string | null,
+    { homeId, uids }: DiscoveryScope,
+  ): Promise<ProviderDevice[]> {
     const collected = new Map<string, RawTuyaDevice>();
 
-    const { devices } = await this.client.request<{ devices: RawTuyaDevice[] }>(
-      'GET',
-      '/v1.0/iot-01/associated-users/devices?size=100',
-    );
-    for (const device of devices) collected.set(device.id, device);
+    if (this.consoleHomeId && homeId === this.consoleHomeId) {
+      const { devices } = await this.client.request<{ devices: RawTuyaDevice[] }>(
+        'GET',
+        '/v1.0/iot-01/associated-users/devices?size=100',
+      );
+      for (const device of devices) collected.set(device.id, device);
+    }
 
     for (const uid of uids) {
       // L'échec d'un compte ne doit pas priver des appareils des autres : un uid
@@ -227,6 +240,7 @@ export function createTuyaProvider(env: {
   TUYA_ACCESS_ID: string;
   TUYA_ACCESS_SECRET: string;
   TUYA_DATA_CENTER: string;
+  TUYA_CONSOLE_HOME_ID: string;
 }): TuyaProvider | null {
   if (!env.TUYA_ACCESS_ID || !env.TUYA_ACCESS_SECRET) return null;
   const client = new TuyaClient({
@@ -234,7 +248,5 @@ export function createTuyaProvider(env: {
     accessSecret: env.TUYA_ACCESS_SECRET,
     dataCenter: env.TUYA_DATA_CENTER,
   });
-  return new TuyaProvider(client, env.TUYA_ACCESS_ID, env.TUYA_DATA_CENTER);
+  return new TuyaProvider(client, env.TUYA_CONSOLE_HOME_ID);
 }
-
-export { AppError };

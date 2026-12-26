@@ -405,6 +405,7 @@ model NativeSdkAccount {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, provider])
+  @@unique([provider, remoteUid])
   @@map("native_sdk_accounts")
 }
 

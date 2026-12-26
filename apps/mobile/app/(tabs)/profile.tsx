@@ -7,6 +7,7 @@ import { useThemeMode, type Appearance } from '../../src/theme/ThemeProvider';
 import { useSession } from '../../src/api/session';
 import { useHome } from '../../src/api/HomeProvider';
 import { useHomeState, useUnits } from '../../src/api/hooks';
+import { Invitations } from '../../src/screens/Invitations';
 import { formatDateTime } from '../../src/lib/dates';
 
 const APPEARANCES: { key: Appearance; label: string }[] = [
@@ -19,7 +20,7 @@ const APPEARANCES: { key: Appearance; label: string }[] = [
 export default function Profile() {
   const router = useRouter();
   const { user, signOut } = useSession();
-  const { home, homes } = useHome();
+  const { home, homes, select } = useHome();
   const state = useHomeState(home?.id);
   const units = useUnits(home?.id);
   const { appearance, setAppearance } = useThemeMode();
@@ -27,6 +28,8 @@ export default function Profile() {
   return (
     <Screen isLoading={!user} refreshing={units.isFetching} onRefresh={() => void units.refetch()}>
       <ScreenHeader title="Profil" subtitle={user?.email} />
+
+      <Invitations onAccepted={select} />
 
       <Card style={{ gap: space.sm }}>
         <Txt variant="card">{user?.display_name}</Txt>
@@ -36,6 +39,13 @@ export default function Profile() {
         <Divider />
         <Row label="Foyers" value={String(homes.length)} />
         <Row label="Foyer courant" value={home?.name ?? '—'} />
+        {homes.length > 1 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {homes.map((h) => (
+              <FilterChip key={h.id} label={h.name} selected={h.id === home?.id} onPress={() => select(h.id)} />
+            ))}
+          </View>
+        )}
         <Row label="Rôle" value={roleLabel(home?.my_role)} />
         <Row label="Fuseau" value={home?.timezone ?? '—'} />
         <Divider />

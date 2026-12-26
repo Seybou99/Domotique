@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { auth as authApi, type User } from '@domotique/contract';
 import { createApiClient, ApiException, type ApiClient } from './client';
 import { forgetWifiCredentials } from './wifiCredentials';
+import { isSessionRejected } from './sessionPolicy';
 
 /**
  * Session utilisateur.
@@ -21,6 +22,11 @@ import { forgetWifiCredentials } from './wifiCredentials';
 
 const ACCESS_KEY = 'domotique.access_token';
 const REFRESH_KEY = 'domotique.refresh_token';
+/** Profil retenu pour ouvrir l'application sans réseau. */
+const USER_KEY = 'domotique.user';
+
+/** Cadence de relecture du profil tant qu'il manque. */
+const PROFILE_RETRY_MS = 10_000;
 
 type SessionState = {
   status: 'loading' | 'signed-out' | 'signed-in';
@@ -55,7 +61,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } else {
       await SecureStore.deleteItemAsync(ACCESS_KEY);
       await SecureStore.deleteItemAsync(REFRESH_KEY);
+      await SecureStore.deleteItemAsync(USER_KEY);
     }
+  }, []);
+
+  const remember = useCallback(async (me: User) => {
+    setUser(me);
+    // Au mieux : sans ce cache, seul l'affichage du profil hors ligne manque.
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(me)).catch(() => {});
   }, []);
 
   const signOut = useCallback(async () => {
@@ -85,8 +98,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         const { tokens } = await bare.call(authApi.refresh, { body: { refresh_token: token } });
         await persist(tokens.access_token, tokens.refresh_token);
         return tokens.access_token;
-      } catch {
-        await signOut();
+      } catch (error) {
+        // Refus du serveur : la session est morte. Panne : on la garde, et la
+        // prochaine requête retentera.
+        if (isSessionRejected(error)) await signOut();
         return null;
       } finally {
         refreshing.current = null;
@@ -128,24 +143,40 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         const { user: me } = await api.call(authApi.me);
-        setUser(me);
+        await remember(me);
         setStatus('signed-in');
       } catch {
-        await persist(null, null);
-        setStatus('signed-out');
+        // Un refus a déjà vidé la session (voir `refreshAccessToken`). Sinon le
+        // serveur est injoignable : on ouvre avec le profil retenu.
+        if (!refreshToken.current) return;
+        const cached = await SecureStore.getItemAsync(USER_KEY).catch(() => null);
+        if (cached) setUser(JSON.parse(cached) as User);
+        setStatus('signed-in');
       }
     })();
-  }, [api, persist]);
+  }, [api, remember]);
+
+  // Première ouverture hors ligne sans profil retenu : on le relit au retour du réseau.
+  useEffect(() => {
+    if (status !== 'signed-in' || user) return;
+    const timer = setInterval(() => {
+      void api
+        .call(authApi.me)
+        .then(({ user: me }) => remember(me))
+        .catch(() => {});
+    }, PROFILE_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [api, remember, status, user]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
       const { user: me, tokens } = await bare.call(authApi.login, { body: { email, password } });
       await persist(tokens.access_token, tokens.refresh_token);
       queryClient.clear();
-      setUser(me);
+      await remember(me);
       setStatus('signed-in');
     },
-    [bare, persist, queryClient],
+    [bare, persist, queryClient, remember],
   );
 
   const signUp = useCallback(
@@ -155,10 +186,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       });
       await persist(tokens.access_token, tokens.refresh_token);
       queryClient.clear();
-      setUser(me);
+      await remember(me);
       setStatus('signed-in');
     },
-    [bare, persist, queryClient],
+    [bare, persist, queryClient, remember],
   );
 
   const value = useMemo<SessionState>(

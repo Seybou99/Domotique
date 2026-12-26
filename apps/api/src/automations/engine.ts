@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import type {
   AutomationAction,
@@ -87,15 +87,16 @@ export class AutomationEngine {
     const failed = new Set<string>();
     let executed = 0;
 
-    for (const action of actions) {
+    for (const [index, action] of actions.entries()) {
       try {
         switch (action.kind) {
           case 'set':
             await this.devices.sendCommand(
               action.device_id,
-              // Identifiant dérivé du run et de l'appareil : rejouer une
-              // exécution ne double pas les commandes.
-              { command_id: derive(runId, action.device_id), target: action.target },
+              // Identifiant dérivé du run, du rang de l'action et de l'appareil :
+              // rejouer une exécution ne double pas les commandes, et deux actions
+              // d'une même scène restent bien distinctes.
+              { command_id: derive(runId, index, action.device_id), target: action.target },
               { automationId: automation.id },
             );
             break;
@@ -158,20 +159,21 @@ function sameValue(a: CapabilityValue, b: CapabilityValue): boolean {
 }
 
 /**
- * Identifiant de commande déterministe pour un couple (exécution, appareil).
- * `randomUUID` ne conviendrait pas : il casserait l'idempotence du rejeu.
+ * Identifiant de commande déterministe pour une action d'une exécution.
+ * Un tirage aléatoire ne conviendrait pas : il casserait l'idempotence du rejeu.
+ * Le hachage porte sur les trois composantes entières — les concaténer puis
+ * tronquer ne gardait que l'identifiant d'exécution.
  */
-function derive(runId: string, deviceId: string): string {
-  const hex = (runId + deviceId).replace(/-/g, '');
-  const bytes = hex.padEnd(32, '0').slice(0, 32);
+function derive(runId: string, index: number, deviceId: string): string {
+  const hex = createHash('sha256').update(`${runId}:${index}:${deviceId}`).digest('hex');
   return [
-    bytes.slice(0, 8),
-    bytes.slice(8, 12),
+    hex.slice(0, 8),
+    hex.slice(8, 12),
     // Version 4 et variant conformes : la base attend un UUID valide.
-    `4${bytes.slice(13, 16)}`,
-    `8${bytes.slice(17, 20)}`,
-    bytes.slice(20, 32),
+    `4${hex.slice(13, 16)}`,
+    `8${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
   ].join('-');
 }
 
-export { derive as deriveCommandId, randomUUID };
+export { derive as deriveCommandId };

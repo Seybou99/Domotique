@@ -13,6 +13,9 @@ type HomeContextValue = {
   homes: Home[];
   select: (homeId: string) => void;
   isLoading: boolean;
+  /** Présent quand la liste n'a jamais pu être lue — à distinguer de « aucun foyer ». */
+  error: unknown;
+  retry: () => void;
 };
 
 const HomeContext = createContext<HomeContextValue>({
@@ -20,10 +23,12 @@ const HomeContext = createContext<HomeContextValue>({
   homes: [],
   select: () => {},
   isLoading: true,
+  error: null,
+  retry: () => {},
 });
 
 export function HomeProvider({ children }: { children: React.ReactNode }) {
-  const { data: homes, isLoading } = useHomes();
+  const { data: homes, isLoading, error, refetch } = useHomes();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,8 +41,10 @@ export function HomeProvider({ children }: { children: React.ReactNode }) {
       home: homes?.find((h) => h.id === selectedId) ?? homes?.[0],
       select: setSelectedId,
       isLoading,
+      error: homes ? null : error,
+      retry: () => void refetch(),
     }),
-    [homes, selectedId, isLoading],
+    [homes, selectedId, isLoading, error, refetch],
   );
 
   return <HomeContext.Provider value={value}>{children}</HomeContext.Provider>;

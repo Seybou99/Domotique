@@ -6,6 +6,7 @@ import { renderIcon, roomIcons } from '../../src/lib/icons';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { space } from '../../src/theme/tokens';
 import { useSession } from '../../src/api/session';
+import { Invitations } from '../../src/screens/Invitations';
 
 /** Écran 1 — Bienvenue. */
 export default function Welcome() {
@@ -36,6 +37,8 @@ export default function Welcome() {
           </View>
 
           <View style={{ gap: space.sm }}>
+            {/* Un invité n'a pas à créer de foyer : il rejoint celui qui l'attend. */}
+            <Invitations onAccepted={() => router.replace('/')} />
             <Button label="Commencer" onPress={() => router.push('/onboarding/home')} full />
             <Txt variant="micro" tone="muted" style={{ textAlign: 'center' }}>
               Trois minutes, et vous pourrez piloter votre première pièce.

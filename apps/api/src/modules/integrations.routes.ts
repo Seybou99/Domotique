@@ -9,6 +9,7 @@ import {
 import type { Ctx } from '../context.js';
 import { registerRoute } from '../http/route.js';
 import { AppError, conflict, notFound } from '../http/errors.js';
+import type { ProviderDevice } from '../integrations/provider.js';
 
 /**
  * Comptes tiers (CDC §6.2, écrans 2.7, 2.8 et 5.3).
@@ -182,8 +183,28 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: Ctx) {
    * au projet, sans que rien ne l'explique.
    */
   registerRoute(app, ctx, integrationsApi.reportSdkAccount, async ({ userId, params, body }) => {
+    const provider = params.provider as Protocol;
+    const own = await prisma.nativeSdkAccount.findUnique({
+      where: { userId_provider: { userId: userId!, provider } },
+    });
+    if (!own) throw notFound('Compte technique introuvable');
+    if (own.remoteUid === body.remote_uid) return { ok: true as const };
+
+    /**
+     * Le serveur ne peut pas vérifier auprès du fournisseur que cet identifiant
+     * est bien le nôtre. Il refuse donc ce qui permettrait de s'approprier les
+     * appareils d'autrui : remplacer un identifiant déjà enregistré, ou déclarer
+     * celui d'un autre compte.
+     */
+    const refused = conflict('Cet identifiant de compte ne peut pas être enregistré');
+    if (own.remoteUid) throw refused;
+    const taken = await prisma.nativeSdkAccount.findFirst({
+      where: { provider, remoteUid: body.remote_uid },
+    });
+    if (taken) throw refused;
+
     await prisma.nativeSdkAccount.update({
-      where: { userId_provider: { userId: userId!, provider: params.provider as Protocol } },
+      where: { userId_provider: { userId: userId!, provider } },
       data: { remoteUid: body.remote_uid },
     });
     return { ok: true as const };
@@ -258,7 +279,17 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: Ctx) {
    */
   async function sdkAccountUids(homeId: string, provider: Protocol): Promise<string[]> {
     const accounts = await prisma.nativeSdkAccount.findMany({
-      where: { provider, user: { memberships: { some: { homeId } } }, remoteUid: { not: null } },
+      // Membres ayant accepté, invités exclus : une invitation en attente, ou un
+      // simple droit de pilotage, ne doit pas exposer les appareils de quelqu'un.
+      where: {
+        provider,
+        user: {
+          memberships: {
+            some: { homeId, joinedAt: { not: null }, role: { in: ['owner', 'admin', 'member'] } },
+          },
+        },
+        remoteUid: { not: null },
+      },
       select: { remoteUid: true },
     });
     // `remoteUid` et non `uid` : le second sert à ouvrir le compte, le premier à
@@ -266,14 +297,40 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: Ctx) {
     return accounts.map((account) => account.remoteUid!);
   }
 
+  /**
+   * Appareils distants qu'un foyer a le droit de voir.
+   *
+   * Pour un écosystème interrogé avec les identifiants du projet, un appareil
+   * déjà rattaché à un autre foyer est écarté : le même matériel ne se pilote
+   * pas depuis deux foyers.
+   */
+  async function visibleDevices(
+    account: { id: string; homeId: string; provider: Protocol },
+  ): Promise<ProviderDevice[]> {
+    const provider = requireProvider(account.provider);
+    const token = await accounts.accessToken(account.id);
+    const uids = await sdkAccountUids(account.homeId, account.provider);
+    const remote = await provider.listDevices(token, { homeId: account.homeId, uids });
+    if (provider.linkMode !== 'console' || remote.length === 0) return remote;
+
+    const elsewhere = await prisma.device.findMany({
+      where: {
+        protocol: account.provider,
+        externalId: { in: remote.map((d) => d.externalId) },
+        homeId: { not: account.homeId },
+      },
+      select: { externalId: true },
+    });
+    const claimed = new Set(elsewhere.map((d) => d.externalId));
+    return remote.filter((d) => !claimed.has(d.externalId));
+  }
+
   registerRoute(app, ctx, integrationsApi.discover, async ({ userId, params }) => {
     const account = await prisma.thirdPartyAccount.findUnique({ where: { id: params.account_id } });
     if (!account) throw notFound('Compte tiers introuvable');
     await access.requireHome(userId!, account.homeId, 'member');
 
-    const token = await accounts.accessToken(params.account_id);
-    const uids = await sdkAccountUids(account.homeId, account.provider);
-    const remote = await requireProvider(account.provider).listDevices(token, uids);
+    const remote = await visibleDevices(account);
 
     const imported = await prisma.device.findMany({
       where: { accountId: account.id },
@@ -297,9 +354,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!account) throw notFound('Compte tiers introuvable');
     await access.requireHome(userId!, account.homeId, 'member');
 
-    const token = await accounts.accessToken(params.account_id);
-    const uids = await sdkAccountUids(account.homeId, account.provider);
-    const remote = await requireProvider(account.provider).listDevices(token, uids);
+    const remote = await visibleDevices(account);
     const byId = new Map(remote.map((d) => [d.externalId, d]));
 
     const created = [];
@@ -395,5 +450,3 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: Ctx) {
     return { ok: true as const };
   });
 }
-
-export { conflict };

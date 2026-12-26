@@ -79,6 +79,15 @@ const schema = z.object({
   TUYA_DATA_CENTER: z.string().default('https://openapi-weaz.tuyaeu.com'),
 
   /**
+   * Foyer propriétaire des appareils liés depuis la console Tuya (Smart Life).
+   *
+   * Les identifiants du projet voient les appareils de tous les comptes liés :
+   * sans cette désignation, aucun foyer n'y accède. Les appareils appairés
+   * depuis l'application ne sont pas concernés.
+   */
+  TUYA_CONSOLE_HOME_ID: z.union([z.literal(''), z.string().uuid()]).default(''),
+
+  /**
    * Intervalle de scrutation des appareils Tuya, en secondes. **0 = désactivée**,
    * et c'est le défaut : chaque lecture consomme le pack de ressources du projet,
    * dont l'essai gratuit plafonne à 0,20 USD par mois. À n'activer que le temps

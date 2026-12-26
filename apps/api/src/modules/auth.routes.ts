@@ -7,7 +7,30 @@ import { AppError, conflict, unauthorized } from '../http/errors.js';
 import { hashPassword, hashToken, verifyPassword } from '../http/auth.js';
 
 export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx) {
-  const { prisma, auth, env } = ctx;
+  const { prisma, auth, env, limiter } = ctx;
+
+  /**
+   * Freine la recherche de mot de passe. La limite serrée vise le couple adresse
+   * IP + compte, pour qu'un tiers ne verrouille pas aisément le compte d'autrui ;
+   * la limite large par compte couvre les attaques réparties.
+   */
+  async function throttleLogin(ip: string, email: string) {
+    const account = email.toLowerCase();
+    const limits: [string, number, number][] = [
+      [`login:${ip}:${account}`, 10, 600],
+      [`login:${account}`, 50, 3600],
+    ];
+    // Par IP seule, uniquement si l'adresse est bien celle du client.
+    if (env.TRUST_PROXY_HOPS > 0 || env.NODE_ENV !== 'production') {
+      limits.push([`login-ip:${ip}`, 100, 600]);
+    }
+    for (const [key, limit, windowS] of limits) {
+      const retryAfter = await limiter.hit(key, limit, windowS);
+      if (retryAfter !== null) {
+        throw new AppError('rate_limited', 'Trop de tentatives de connexion', undefined, retryAfter);
+      }
+    }
+  }
 
   async function issueTokens(userId: string, userAgent?: string) {
     const jti = randomUUID();
@@ -57,6 +80,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   registerRoute(app, ctx, authApi.login, async ({ body, req }) => {
+    await throttleLogin(req.ip, body.email);
     const user = await prisma.user.findUnique({ where: { email: body.email } });
     // Message identique dans les deux cas : distinguer « compte inconnu » de
     // « mot de passe faux » permettrait d'énumérer les comptes existants.

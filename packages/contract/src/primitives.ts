@@ -27,6 +27,19 @@ export const email = z.string().email().max(254);
 export const timezone = z.string().min(3).max(64);
 
 /**
+ * Fuseau accepté **en entrée**. Les réponses gardent `timezone` : une ancienne
+ * valeur invalide en base ne doit pas rendre le foyer illisible.
+ */
+export const knownTimezone = timezone.refine((value) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Fuseau horaire inconnu');
+
+/**
  * Pagination.
  *
  * `limit` est **coercé** : une chaîne de requête ne transporte que des chaînes,

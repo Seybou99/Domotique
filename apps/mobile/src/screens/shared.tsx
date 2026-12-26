@@ -57,6 +57,11 @@ export function Screen({
         <ScrollView
           contentContainerStyle={{ padding: space.md, gap: space.lg, paddingBottom: space.xxl }}
           showsVerticalScrollIndicator={false}
+          // Sans cela, le premier toucher sur un bouton ne fait que fermer le
+          // clavier, et celui-ci recouvre le champ en cours de saisie.
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
           refreshControl={
             onRefresh ? (
               <RefreshControl

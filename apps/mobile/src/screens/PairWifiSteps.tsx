@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, TextInput, View } from 'react-native';
 import { AlertTriangle, Check, Eye, EyeOff, Wifi } from 'lucide-react-native';
-import { Button, Card, DeviceAvatar, RadarSweep, StatusChip, Txt } from '../components';
+import { Button, Card, DeviceAvatar, RadarSweep, Txt } from '../components';
 import { deviceIcons } from '../lib/icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { font, fontSize, iconStroke, radius, space } from '../theme/tokens';
+import { NameAndRoom, type Room } from './NameAndRoom';
 import type { DiscoveredDevice } from '../../modules/tuya-pairing';
 
 /**
@@ -20,45 +21,22 @@ export type Prefill = 'none' | 'remembered' | 'detected';
 // ───────────────────────────────────────────────────────────── étape 1 : préparer
 
 export function PrepareStep({ onSearch, disabled }: { onSearch: () => void; disabled?: boolean }) {
-  const t = useTheme();
-
+  // Une seule carte et le bouton visible sans défiler : à la première connexion,
+  // quatre blocs à lire avant de trouver l'action décourageaient.
   return (
     <View style={{ gap: space.md }}>
-      <Card style={{ gap: space.md, alignItems: 'center', paddingVertical: space.xl }}>
-        <DeviceAvatar icon={deviceIcons.plug} size={72} tone="network" />
-        <Txt variant="card">Préparez l’appareil</Txt>
-        <Txt variant="caption" tone="secondary" style={{ textAlign: 'center' }}>
-          Deux gestes, puis l’application le trouvera toute seule.
-        </Txt>
-      </Card>
-
       <Card style={{ gap: space.md }}>
-        <Instruction index={1} text="Branchez l’appareil et attendez qu’il s’allume." />
+        <Txt variant="card">Avant de commencer</Txt>
+        <Instruction index={1} text="Branchez l’appareil près de votre box." />
         <Instruction
           index={2}
-          text="Maintenez son bouton environ 5 secondes, jusqu’à ce que le voyant clignote rapidement."
+          text="Maintenez son bouton 5 secondes, jusqu’à ce que le voyant clignote vite."
         />
-      </Card>
-
-      {/* Le 2,4 GHz est la première cause d'échec, et elle est invisible :
-          le téléphone marche très bien en 5 GHz, l'appareil n'y arrive pas. */}
-      <Card tint="network" style={{ flexDirection: 'row', gap: space.md }}>
-        <Wifi size={20} color={t.network} strokeWidth={iconStroke} />
-        <View style={{ flex: 1, gap: space.xs }}>
-          <Txt variant="bodyStrong">Réseau 2,4 GHz obligatoire</Txt>
-          <Txt variant="caption" tone="secondary">
-            Ces appareils ne captent pas le 5 GHz. Si votre box diffuse deux réseaux, choisissez
-            celui en 2,4 GHz — souvent le même nom, sans le suffixe « 5G ».
-          </Txt>
-        </View>
-      </Card>
-
-      <Card style={{ flexDirection: 'row', gap: space.md }}>
-        <AlertTriangle size={20} color={t.textSecondary} strokeWidth={iconStroke} />
-        <Txt variant="caption" tone="secondary" style={{ flex: 1 }}>
-          Le Bluetooth doit être activé : c’est par lui que l’appareil se signale, avant même d’avoir
-          un réseau.
-        </Txt>
+        <Instruction index={3} text="Activez le Bluetooth du téléphone." />
+        <Instruction
+          index={4}
+          text="Gardez le mot de passe de votre Wi-Fi 2,4 GHz à portée de main (le 5 GHz ne marche pas)."
+        />
       </Card>
 
       <Button label="Rechercher les appareils" full disabled={disabled} onPress={onSearch} />
@@ -334,22 +312,28 @@ export function FoundStep({
   device,
   importing,
   error,
+  rooms,
   onAdd,
 }: {
   device: { deviceId: string; name: string };
   importing: boolean;
   error: string | null;
-  onAdd: () => void;
+  rooms: Room[];
+  onAdd: (name: string, roomId: string | null) => void;
 }) {
+  const [name, setName] = useState(device.name);
+  const [chosen, setChosen] = useState<string | null>(null);
+  // Les pièces peuvent arriver après le premier rendu.
+  const roomId = chosen ?? rooms[0]?.id ?? null;
+
   return (
     <View style={{ gap: space.md }}>
       <Card style={{ gap: space.md, alignItems: 'center', paddingVertical: space.xl }}>
         <DeviceAvatar icon={deviceIcons.plug} size={72} active />
         <Txt variant="card">Appareil appairé</Txt>
-        <Txt variant="body" tone="secondary" style={{ textAlign: 'center' }}>
-          {device.name || 'Appareil sans nom'}
+        <Txt variant="caption" tone="secondary" style={{ textAlign: 'center' }}>
+          Donnez-lui un nom et une pièce pour le retrouver.
         </Txt>
-        <StatusChip label={device.deviceId} tone="online" dot={false} />
       </Card>
 
       {error && (
@@ -358,19 +342,14 @@ export function FoundStep({
         </Card>
       )}
 
-      <Card style={{ gap: space.sm }}>
-        <Txt variant="caption" tone="secondary">
-          Il reste à le faire entrer dans votre foyer : c’est ce qui le rendra pilotable par vos
-          scénarios, et par les autres membres du foyer même téléphone éteint. Vous pourrez le
-          renommer et le ranger dans une pièce ensuite.
-        </Txt>
-      </Card>
+      <NameAndRoom name={name} onName={setName} rooms={rooms} roomId={roomId} onRoom={setChosen} />
 
       <Button
         label={error ? 'Réessayer' : 'Ajouter à mon foyer'}
         full
         loading={importing}
-        onPress={onAdd}
+        disabled={name.trim().length === 0}
+        onPress={() => onAdd(name.trim(), roomId)}
       />
     </View>
   );

@@ -56,6 +56,34 @@ export class PairingService {
       },
     });
 
+    /**
+     * L'appareil a rejoint le réseau du boîtier : on l'enregistre tout de suite,
+     * l'application n'a plus qu'à le nommer et le ranger.
+     */
+    const device = existing
+      ? null
+      : await this.prisma.device.create({
+          data: {
+            homeId: session.homeId,
+            unitId: event.unitId,
+            name: event.suggestedName,
+            kind: event.kind,
+            protocol: protocol as Protocol,
+            externalId: event.externalId,
+            online: true,
+            lastSeen: new Date(),
+            capabilities: {
+              create: event.capabilities.map((c) => ({
+                type: c.type,
+                writable: c.writable,
+                min: c.min ?? null,
+                max: c.max ?? null,
+                unit: c.unit ?? 'none',
+              })),
+            },
+          },
+        });
+
     await this.store.addDiscovered(event.unitId, {
       external_id: event.externalId,
       suggested_name: event.suggestedName,
@@ -70,6 +98,15 @@ export class PairingService {
       suggested_name: event.suggestedName,
       kind: event.kind as 'plug',
     });
+
+    if (device) {
+      await this.events.publish(session.homeId, {
+        type: 'device_added',
+        device_id: device.id,
+        name: device.name,
+        kind: event.kind as 'plug',
+      });
+    }
   }
 
   async open(unitId: string, durationS: number): Promise<PairingSession> {

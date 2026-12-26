@@ -4,7 +4,7 @@ import { Card, ScreenHeader, Txt } from '../src/components';
 import { Screen, messageFor } from '../src/screens/shared';
 import { space } from '../src/theme/tokens';
 import { useHome } from '../src/api/HomeProvider';
-import { useIntegrations } from '../src/api/hooks';
+import { useDeviceMutations, useHomeState, useIntegrations } from '../src/api/hooks';
 import { useTuyaPairing } from '../src/api/useTuyaPairing';
 import {
   FailedStep,
@@ -37,6 +37,9 @@ import type { DiscoveredDevice } from '../modules/tuya-pairing';
  */
 type Step = 'prepare' | 'network';
 
+const IMPORT_ATTEMPTS = 6;
+const IMPORT_RETRY_MS = 3_000;
+
 /** D'où vient une valeur préremplie — le dire évite de la prendre pour une saisie oubliée. */
 
 export default function DevicePairWifi() {
@@ -44,6 +47,10 @@ export default function DevicePairWifi() {
   const { home } = useHome();
   const integrations = useIntegrations(home?.id);
   const pairing = useTuyaPairing();
+  const rooms = useHomeState(home?.id).data?.rooms ?? [];
+  const devicesApi = useDeviceMutations(home?.id);
+  // Retenu si le nommage échoue après un import réussi : réimporter ne rendrait rien.
+  const importedId = useRef<string | null>(null);
 
   const [step, setStep] = useState<Step>('prepare');
   const [selected, setSelected] = useState<DiscoveredDevice | null>(null);
@@ -107,25 +114,32 @@ export default function DevicePairWifi() {
    * L'appareil appairé appartient au compte technique, dans le projet cloud du
    * fournisseur. L'import le fait entrer dans le foyer côté serveur — c'est lui
    * qui le rendra pilotable, le SDK ne servant qu'à l'appairage.
+   *
+   * Le fournisseur met quelques secondes à publier un appareil tout juste
+   * appairé : on réessaie seul plutôt que de demander à l'utilisateur de le faire.
    */
-  async function addToHome(deviceId: string) {
+  async function addToHome(deviceId: string, name: string, roomId: string | null) {
     setImportError(null);
     setImporting(true);
     try {
-      const { account } = await integrations.linkConsole.mutateAsync('tuya');
-      const { devices } = await integrations.importDevices.mutateAsync({
-        accountId: account.id,
-        externalIds: [deviceId],
-      });
-
-      // La console du fournisseur met quelques secondes à publier un appareil
-      // tout juste appairé. Import vide ne veut pas dire échec : il faut réessayer.
-      if (devices.length === 0) {
+      if (!importedId.current) {
+        const { account } = await integrations.linkConsole.mutateAsync('tuya');
+        for (let attempt = 0; attempt < IMPORT_ATTEMPTS && !importedId.current; attempt += 1) {
+          if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, IMPORT_RETRY_MS));
+          const { devices } = await integrations.importDevices.mutateAsync({
+            accountId: account.id,
+            externalIds: [deviceId],
+          });
+          importedId.current = devices[0]?.id ?? null;
+        }
+      }
+      if (!importedId.current) {
         setImportError(
-          'L’appareil est appairé mais pas encore publié par le fournisseur. Réessayez dans quelques secondes.',
+          'L’appareil est appairé mais le fabricant ne le publie pas encore. Réessayez dans une minute.',
         );
         return;
       }
+      await devicesApi.update.mutateAsync({ id: importedId.current, name, room_id: roomId });
       router.replace('/(tabs)');
     } catch (caught) {
       setImportError(messageFor(caught));
@@ -156,7 +170,7 @@ export default function DevicePairWifi() {
 
   return (
     <Screen>
-      <ScreenHeader title="Appareil connecté" onBack={back} />
+      <ScreenHeader title="Nouvel appareil Wi-Fi" onBack={back} />
 
       {!pairing.isAvailable && (
         <Card tint="danger" style={{ gap: space.sm }}>
@@ -164,7 +178,7 @@ export default function DevicePairWifi() {
           <Txt variant="caption" tone="secondary">
             Cette fonction demande un build de développement — elle n’existe pas dans Expo Go. Vous
             pouvez toujours appairer l’appareil dans l’application de son fabricant, puis l’importer
-            depuis « Compte connecté ».
+            depuis « Appareil déjà installé ».
           </Txt>
         </Card>
       )}
@@ -173,7 +187,7 @@ export default function DevicePairWifi() {
         <PrepareStep onSearch={() => void pairing.scan()} disabled={!pairing.isAvailable} />
       )}
 
-      {state.step === 'scanning' && (
+      {state.step === 'scanning' && step === 'prepare' && (
         <ScanningStep
           devices={state.devices}
           onPick={(device) => {
@@ -213,7 +227,8 @@ export default function DevicePairWifi() {
           device={state.device}
           importing={importing}
           error={importError}
-          onAdd={() => addToHome(state.device.deviceId)}
+          rooms={rooms}
+          onAdd={(name, roomId) => void addToHome(state.device.deviceId, name, roomId)}
         />
       )}
 

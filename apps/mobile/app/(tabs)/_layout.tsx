@@ -4,7 +4,6 @@ import { TabBar, type TabKey } from '../../src/components';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useSession } from '../../src/api/session';
 import { useHome } from '../../src/api/HomeProvider';
-import { RealtimeProvider } from '../../src/api/RealtimeProvider';
 import { useAlerts } from '../../src/api/hooks';
 
 /**
@@ -27,10 +26,12 @@ export default function TabsLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { status } = useSession();
-  const { home, homes, isLoading: homesLoading } = useHome();
+  const { home, homes, isLoading: homesLoading, error: homesError } = useHome();
   const { data: alerts } = useAlerts(home?.id);
 
   if (status === 'signed-out') return <Redirect href="/login" />;
+  // Liste illisible : l'aiguillage affiche l'erreur et propose de réessayer.
+  if (homesError) return <Redirect href="/" />;
   // Foyer supprimé ou compte tout neuf : l'application n'a rien à montrer.
   if (!homesLoading && homes.length === 0) return <Redirect href="/onboarding" />;
 
@@ -45,18 +46,16 @@ export default function TabsLayout() {
           : 'accueil';
 
   return (
-    <RealtimeProvider homeId={home?.id}>
-      <View style={{ flex: 1, backgroundColor: t.bg }}>
-        <Tabs
-          tabBar={() => null}
-          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: t.bg } }}
-        />
-        <TabBar
-          active={active}
-          onChange={(key) => router.navigate(ROUTES[key] as never)}
-          badges={{ alertes: alerts?.unread_count ?? 0 }}
-        />
-      </View>
-    </RealtimeProvider>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <Tabs
+        tabBar={() => null}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: t.bg } }}
+      />
+      <TabBar
+        active={active}
+        onChange={(key) => router.navigate(ROUTES[key] as never)}
+        badges={{ alertes: alerts?.unread_count ?? 0 }}
+      />
+    </View>
   );
 }

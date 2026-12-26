@@ -159,6 +159,19 @@ export default function DeviceAdd() {
       {step === 'source' && (
         <View style={{ gap: space.sm }}>
           <SourceCard
+            icon={<Wifi size={24} color={t.network} strokeWidth={iconStroke} />}
+            title="Nouvel appareil Wi-Fi"
+            description="Le plus courant : prise, ampoule ou capteur jamais configuré"
+            onPress={() => router.push('/device-pair-wifi')}
+          />
+          <SourceCard
+            icon={<Cloud size={24} color={t.network} strokeWidth={iconStroke} />}
+            title="Appareil déjà installé"
+            description="Importer depuis Smart Life ou une autre application"
+            onPress={() => setStep('cloud')}
+          />
+
+          <SourceCard
             icon={<Radio size={24} color={t.energy} strokeWidth={iconStroke} />}
             title="Appareil Zigbee"
             description={
@@ -169,19 +182,6 @@ export default function DeviceAdd() {
             disabled={!unit?.online}
             onPress={startPairing}
           />
-          <SourceCard
-            icon={<Wifi size={24} color={t.network} strokeWidth={iconStroke} />}
-            title="Appareil connecté"
-            description="Prise, ampoule ou capteur neuf — le trouver et l’appairer depuis ici"
-            onPress={() => router.push('/device-pair-wifi')}
-          />
-          <SourceCard
-            icon={<Cloud size={24} color={t.network} strokeWidth={iconStroke} />}
-            title="Compte connecté"
-            description="Importer des appareils déjà appairés dans une autre application"
-            onPress={() => setStep('cloud')}
-          />
-
           {!unit && (
             <Txt variant="caption" tone="muted">
               Les appareils Zigbee ont besoin d’un boîtier pour communiquer. Les appareils Wi-Fi

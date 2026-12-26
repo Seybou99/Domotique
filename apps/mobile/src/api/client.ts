@@ -35,8 +35,12 @@ export class ApiException extends Error {
  * Délai maximal d'une requête. Sans lui, un réseau qui n'écoute plus laisse la
  * requête pendre indéfiniment : l'interface optimiste reste sur une valeur que
  * personne ne confirmera, sans qu'aucune erreur ne s'affiche.
+ *
+ * Large, parce qu'un hébergement gratuit met le serveur en veille et que son
+ * réveil peut prendre près d'une minute. Un téléphone sans réseau, lui, échoue
+ * immédiatement sans attendre ce délai.
  */
-export const REQUEST_TIMEOUT_MS = 10_000;
+export const REQUEST_TIMEOUT_MS = 60_000;
 
 export type ApiConfig = {
   /** Racine du backend, sans le préfixe de version — celui-ci vient du contrat. */

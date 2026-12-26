@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Cloud } from 'lucide-react-native';
-import type { DeviceKind, RoomIcon } from '@domotique/contract';
+import type { DeviceKind } from '@domotique/contract';
 import { Button, Card, DeviceAvatar, StatusChip, Txt } from '../components';
 import { messageFor } from './shared';
-import { deviceIcons, renderIcon, roomIcons } from '../lib/icons';
+import { NameAndRoom } from './NameAndRoom';
+import { deviceIcons } from '../lib/icons';
 import { useTheme } from '../theme/ThemeProvider';
-import { font, fontSize, iconStroke, radius, space } from '../theme/tokens';
+import { iconStroke, space } from '../theme/tokens';
 import { useHome } from '../api/HomeProvider';
 import {
   useDeviceMutations,
@@ -42,7 +43,6 @@ export function NamingStep({
   onDone: () => void;
   onError: (message: string) => void;
 }) {
-  const t = useTheme();
   const { home } = useHome();
   const deviceMutations = useDeviceMutations(home?.id);
   const pairing = usePairing();
@@ -68,67 +68,7 @@ export function NamingStep({
         <StatusChip label={found.externalId} tone="online" dot={false} />
       </Card>
 
-      <Card style={{ gap: space.md }}>
-        <Txt variant="micro" tone="secondary">
-          Nom
-        </Txt>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="Nom de l’appareil"
-        accessibilityLabel="Nom de l’appareil"
-          placeholderTextColor={t.textMuted}
-          style={{
-            height: 52,
-            borderRadius: radius.control,
-            borderCurve: 'continuous',
-            backgroundColor: t.surfaceSunken,
-            borderWidth: 1,
-            borderColor: t.lineStrong,
-            paddingHorizontal: space.md,
-            color: t.text,
-            ...font.body.regular,
-            fontSize: fontSize.body,
-          }}
-        />
-
-        <Txt variant="micro" tone="secondary">
-          Pièce
-        </Txt>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {roomList.map((room) => {
-            const active = roomId === room.id;
-            return (
-              <Pressable
-                key={room.id}
-                onPress={() => setRoomId(room.id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space.sm - 2,
-                  height: 40,
-                  paddingHorizontal: space.md - 4,
-                  borderRadius: radius.pill,
-                  borderWidth: 1,
-                  borderColor: active ? t.energyRing : t.lineStrong,
-                  backgroundColor: active ? t.energySoft : 'transparent',
-                }}
-              >
-                {renderIcon(
-                  roomIcons[(room.icon as RoomIcon) ?? 'autre'] ?? roomIcons.autre,
-                  16,
-                  active ? t.energy : t.textSecondary,
-                )}
-                <Txt variant="micro" tone={active ? 'energy' : 'secondary'}>
-                  {room.name}
-                </Txt>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Card>
+      <NameAndRoom name={name} onName={setName} rooms={roomList} roomId={roomId} onRoom={setRoomId} />
 
       <View style={{ gap: space.sm }}>
         <Button

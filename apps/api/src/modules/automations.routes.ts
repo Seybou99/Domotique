@@ -50,7 +50,8 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     if (ids.size === 0) return new Map();
     const devices = await prisma.device.findMany({
-      where: { id: { in: [...ids] } },
+      // Toutes les lignes viennent du même foyer : aucun nom d'ailleurs ne sort.
+      where: { id: { in: [...ids] }, homeId: rows[0]!.homeId },
       select: { id: true, name: true },
     });
     return new Map(devices.map((d) => [d.id, d.name]));
@@ -98,8 +99,14 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   /** Refuse une automatisation qui piloterait un appareil d'un autre foyer. */
-  async function assertDevicesInHome(homeId: string, actions: AutomationAction[], trigger: AutomationTrigger) {
+  async function assertDevicesInHome(
+    homeId: string,
+    actions: AutomationAction[],
+    trigger: AutomationTrigger,
+    conditions: AutomationCondition[],
+  ) {
     const ids = new Set<string>();
+    for (const c of conditions) if (c.kind === 'device_state') ids.add(c.device_id);
     for (const action of actions) if (action.kind === 'set') ids.add(action.device_id);
     if (trigger.kind === 'sensor') ids.add(trigger.device_id);
     if (ids.size === 0) return;
@@ -123,7 +130,7 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: Ctx) {
 
   registerRoute(app, ctx, automationsApi.create, async ({ userId, params, body }) => {
     await access.requireHome(userId!, params.home_id, 'member');
-    await assertDevicesInHome(params.home_id, body.actions, body.trigger);
+    await assertDevicesInHome(params.home_id, body.actions, body.trigger, body.conditions);
 
     const row = await prisma.automation.create({
       data: {
@@ -147,8 +154,9 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: Ctx) {
 
     const trigger = (body.trigger ?? existing.trigger) as AutomationTrigger;
     const actions = (body.actions ?? existing.actions) as AutomationAction[];
-    if (body.actions || body.trigger) {
-      await assertDevicesInHome(existing.homeId, actions, trigger);
+    if (body.actions || body.trigger || body.conditions) {
+      const conditions = (body.conditions ?? existing.conditions) as AutomationCondition[];
+      await assertDevicesInHome(existing.homeId, actions, trigger, conditions);
     }
 
     const row = await prisma.automation.update({

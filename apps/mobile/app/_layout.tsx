@@ -6,7 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { SessionProvider } from '../src/api/session';
-import { HomeProvider } from '../src/api/HomeProvider';
+import { HomeProvider, useHome } from '../src/api/HomeProvider';
+import { RealtimeProvider } from '../src/api/RealtimeProvider';
 import { ToastProvider } from '../src/components/Toast';
 import { installGlobalErrorHandler, reportError } from '../src/lib/crashReporting';
 import { ErrorState } from '../src/components';
@@ -68,6 +69,15 @@ function Root() {
   );
 }
 
+/**
+ * Canal temps réel du foyer courant, pour **tous** les écrans : branché sur les
+ * seuls onglets, l'ajout d'appareil ne recevait jamais les découvertes.
+ */
+function Realtime({ children }: { children: React.ReactNode }) {
+  const { home } = useHome();
+  return <RealtimeProvider homeId={home?.id}>{children}</RealtimeProvider>;
+}
+
 export default function Layout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -77,7 +87,9 @@ export default function Layout() {
             <HomeProvider>
               <ThemeProvider>
                 <ToastProvider>
-                  <Root />
+                  <Realtime>
+                    <Root />
+                  </Realtime>
                 </ToastProvider>
               </ThemeProvider>
             </HomeProvider>

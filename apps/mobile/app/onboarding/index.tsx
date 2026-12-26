@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -6,6 +7,7 @@ import { renderIcon, roomIcons } from '../../src/lib/icons';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { space } from '../../src/theme/tokens';
 import { useSession } from '../../src/api/session';
+import { useHome } from '../../src/api/HomeProvider';
 import { Invitations } from '../../src/screens/Invitations';
 
 /** Écran 1 — Bienvenue. */
@@ -13,6 +15,14 @@ export default function Welcome() {
   const t = useTheme();
   const router = useRouter();
   const { user } = useSession();
+  const { homes } = useHome();
+  const [joined, setJoined] = useState(false);
+
+  // Naviguer dès l'acceptation arriverait trop tôt : le foyer rejoint n'est pas
+  // encore dans le contexte, et l'aiguillage renverrait ici.
+  useEffect(() => {
+    if (joined && homes.length > 0) router.replace('/(tabs)');
+  }, [joined, homes.length, router]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -38,7 +48,7 @@ export default function Welcome() {
 
           <View style={{ gap: space.sm }}>
             {/* Un invité n'a pas à créer de foyer : il rejoint celui qui l'attend. */}
-            <Invitations onAccepted={() => router.replace('/')} />
+            <Invitations onAccepted={() => setJoined(true)} />
             <Button label="Commencer" onPress={() => router.push('/onboarding/home')} full />
             <Txt variant="micro" tone="muted" style={{ textAlign: 'center' }}>
               Trois minutes, et vous pourrez piloter votre première pièce.

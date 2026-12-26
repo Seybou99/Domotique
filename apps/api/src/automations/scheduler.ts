@@ -75,15 +75,21 @@ export class AutomationScheduler {
 
       let executed = 0;
       for (const automation of automations) {
-        const trigger = automation.trigger as Extract<AutomationTrigger, { kind: 'schedule' }>;
-        const due = occurrencesBetween(
-          { at: trigger.at, weekdays: trigger.weekdays ?? [] },
-          from,
-          now,
-          automation.home.timezone,
-        );
-        for (const scheduledFor of due) {
-          if (await this.execute(automation, scheduledFor)) executed += 1;
+        // Isolé : un scénario inexploitable (fuseau, données) ne doit pas priver
+        // les autres foyers des leurs.
+        try {
+          const trigger = automation.trigger as Extract<AutomationTrigger, { kind: 'schedule' }>;
+          const due = occurrencesBetween(
+            { at: trigger.at, weekdays: trigger.weekdays ?? [] },
+            from,
+            now,
+            automation.home.timezone,
+          );
+          for (const scheduledFor of due) {
+            if (await this.execute(automation, scheduledFor)) executed += 1;
+          }
+        } catch (error) {
+          console.error(`[automations] scénario ${automation.id} ignoré :`, error);
         }
       }
       this.lastTick = now;

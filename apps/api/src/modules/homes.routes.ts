@@ -238,6 +238,9 @@ export function registerHomeRoutes(app: FastifyInstance, ctx: Ctx) {
     await prisma.homeMember.delete({
       where: { homeId_userId: { homeId: params.home_id, userId: params.user_id } },
     });
+    // Le droit de lecture n'est vérifié qu'à l'abonnement : sans cet événement,
+    // une socket déjà ouverte continuerait de tout recevoir.
+    await events.publish(params.home_id, { type: 'member_removed', user_id: params.user_id });
     return { ok: true as const };
   });
 }

@@ -39,6 +39,7 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
     // Les identifiants d'appareil et de foyer sont des UUID : pas d'ambiguïté de
     // casse dans les chemins.
     routerOptions: { caseSensitive: true },
+    trustProxy: ctx.env.TRUST_PROXY_HOPS || false,
   });
 
   await app.register(cors, { origin: true });

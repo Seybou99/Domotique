@@ -30,6 +30,12 @@ function loadDotEnvOnce() {
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
+  /**
+   * Nombre de relais (répartiteur, CDN) devant l'API. 0 : l'adresse du client est
+   * celle de la connexion. À renseigner derrière un hébergeur, sinon tous les
+   * clients partagent la même adresse.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   /** Racine publique du backend — sert à composer les URL de redirection OAuth. */
   PUBLIC_URL: z.string().url().default('http://localhost:3000'),
   /**

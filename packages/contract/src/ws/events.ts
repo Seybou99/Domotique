@@ -69,6 +69,8 @@ export const eventPayload = z.discriminatedUnion('type', [
     kind: deviceKind,
   }),
   z.object({ type: z.literal('pairing_closed'), unit_id: uuid }),
+  /** Un membre a été retiré : le serveur coupe ensuite son canal. */
+  z.object({ type: z.literal('member_removed'), user_id: uuid }),
 
   z.object({ type: z.literal('automation_run_updated'), run: automationRun }),
   z.object({ type: z.literal('alert_created'), alert }),

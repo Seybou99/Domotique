@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineEndpoint } from './define.js';
-import { email, isoDateTime, ok, paginated, pagination, timezone, uuid } from '../primitives.js';
+import { email, isoDateTime, knownTimezone, ok, paginated, pagination, timezone, uuid } from '../primitives.js';
 import { home, homeMember, homeRole, room, roomIcon, user } from '../domain/home.js';
 import { device, deviceKind, deviceUnit, pairingSession } from '../domain/device.js';
 import { capabilityValue, stateChange } from '../domain/capability.js';
@@ -87,7 +87,7 @@ export const homes = {
     body: z.object({
       name: z.string().min(1).max(60),
       address: z.string().max(200).optional(),
-      timezone,
+      timezone: knownTimezone,
     }),
     response: z.object({ home }),
   }),
@@ -99,7 +99,7 @@ export const homes = {
     body: z.object({
       name: z.string().min(1).max(60).optional(),
       address: z.string().max(200).nullable().optional(),
-      timezone: timezone.optional(),
+      timezone: knownTimezone.optional(),
     }),
     response: z.object({ home }),
   }),

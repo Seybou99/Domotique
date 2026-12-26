@@ -128,6 +128,12 @@ export function RealtimeProvider({
           setPairingClosed(true);
           break;
 
+        // Si c'est soi-même, la liste des foyers change : on la relit.
+        case 'member_removed':
+          void client.invalidateQueries({ queryKey: keys.members(homeId) });
+          void client.invalidateQueries({ queryKey: keys.homes });
+          break;
+
         case 'command_updated':
         case 'integration_reauth_required':
           break;

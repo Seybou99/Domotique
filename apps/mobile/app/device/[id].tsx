@@ -196,7 +196,7 @@ export default function DeviceDetail() {
 
           {/* Retirer un appareil est irréversible côté foyer, mais sans effet sur
               l'appareil lui-même : il reste appairé chez son fabricant, et se
-              réimporte depuis « Compte connecté ». Le dire évite de croire qu'on
+              réimporte depuis « Appareil déjà installé ». Le dire évite de croire qu'on
               vient de le réinitialiser. */}
           <Card style={{ gap: space.sm }}>
             <Txt variant="micro" tone="secondary">

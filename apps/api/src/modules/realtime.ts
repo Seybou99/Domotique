@@ -123,9 +123,17 @@ export function registerRealtime(app: FastifyInstance, ctx: Ctx) {
        */
       const buffered: ServerEvent[] = [];
       let flushing = true;
+      const deliver = (event: ServerEvent) => {
+        send(event);
+        if (event.data.type === 'member_removed' && event.data.user_id === userId) {
+          subscriptions.get(homeId)?.();
+          subscriptions.delete(homeId);
+          socket.close(WS_CLOSE.forbidden, 'retiré du foyer');
+        }
+      };
       const unsubscribe = ctx.events.subscribe(homeId, (event) => {
         if (flushing) buffered.push(event);
-        else send(event);
+        else deliver(event);
       });
       subscriptions.set(homeId, unsubscribe);
 
@@ -143,7 +151,7 @@ export function registerRealtime(app: FastifyInstance, ctx: Ctx) {
         send(event);
       }
       // Les doublons entre delta et tampon sont écartés par `event_id`.
-      for (const event of buffered) if (!seen.has(event.event_id)) send(event);
+      for (const event of buffered) if (!seen.has(event.event_id)) deliver(event);
       flushing = false;
 
       const eventId = await ctx.events.lastEventId(homeId);
@@ -175,7 +183,11 @@ export function registerRealtime(app: FastifyInstance, ctx: Ctx) {
           break;
         case 'auth_refresh':
           try {
-            userId = ctx.auth.verifyAccess(message.access_token).sub;
+            // Un renouvellement ne change pas de personne : les abonnements en
+            // cours ont été autorisés pour celle-ci.
+            if (ctx.auth.verifyAccess(message.access_token).sub !== userId) {
+              throw new Error('autre utilisateur');
+            }
             scheduleExpiry(message.access_token);
           } catch {
             socket.close(WS_CLOSE.auth_invalid, 'jeton de renouvellement invalide');

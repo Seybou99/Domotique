@@ -293,7 +293,7 @@ export class DeviceService {
 
     const connector = this.connectors.get(device.protocol as Protocol);
     if (!connector) {
-      throw new AppError('internal_error', `Aucun connecteur actif pour ${device.protocol}`);
+      throw new AppError('internal_error', `non pilotable par ce serveur (${device.protocol})`);
     }
 
     const created = await this.prisma.command.create({

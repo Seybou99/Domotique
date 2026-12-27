@@ -6,6 +6,7 @@ import { auth as authApi, type User } from '@domotique/contract';
 import { createApiClient, ApiException, type ApiClient } from './client';
 import { forgetWifiCredentials } from './wifiCredentials';
 import { isSessionRejected } from './sessionPolicy';
+import { clearStartupCache, persistStartupCache, restoreStartupCache } from './startupCache';
 
 /**
  * Session utilisateur.
@@ -78,6 +79,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setStatus('signed-out');
     // Les données d'un compte ne doivent jamais réapparaître sous un autre.
     queryClient.clear();
+    clearStartupCache();
     // Y compris le réseau Wi-Fi retenu pour l'appairage : le téléphone peut
     // changer de main, et c'est un mot de passe.
     await forgetWifiCredentials();
@@ -141,20 +143,37 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         setStatus('signed-out');
         return;
       }
+
+      // On ouvre tout de suite avec ce que le téléphone connaît déjà : attendre
+      // le serveur ferait patienter devant un écran vide à chaque lancement.
+      const cached = await SecureStore.getItemAsync(USER_KEY).catch(() => null);
+      if (cached) {
+        const known = JSON.parse(cached) as User;
+        await restoreStartupCache(queryClient, known.id);
+        setUser(known);
+        setStatus('signed-in');
+      }
+
       try {
         const { user: me } = await api.call(authApi.me);
+        // Déconnexion pendant l'attente : la réponse ne doit pas rouvrir la session.
+        if (!refreshToken.current) return;
         await remember(me);
         setStatus('signed-in');
       } catch {
         // Un refus a déjà vidé la session (voir `refreshAccessToken`). Sinon le
-        // serveur est injoignable : on ouvre avec le profil retenu.
+        // serveur est injoignable : on reste sur le profil retenu.
         if (!refreshToken.current) return;
-        const cached = await SecureStore.getItemAsync(USER_KEY).catch(() => null);
-        if (cached) setUser(JSON.parse(cached) as User);
         setStatus('signed-in');
       }
     })();
-  }, [api, remember]);
+  }, [api, remember, queryClient]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (status !== 'signed-in' || !userId) return;
+    return persistStartupCache(queryClient, userId);
+  }, [queryClient, status, userId]);
 
   // Première ouverture hors ligne sans profil retenu : on le relit au retour du réseau.
   useEffect(() => {

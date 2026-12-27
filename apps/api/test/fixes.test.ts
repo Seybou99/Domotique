@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import { AutomationEngine, deriveCommandId } from '../src/automations/engine.js';
 import { TuyaProvider } from '../src/integrations/tuya.provider.js';
 import { createAccess } from '../src/access.js';
+import { AppError } from '../src/http/errors.js';
 import { registerHomeRoutes } from '../src/modules/homes.routes.js';
 import { registerIntegrationRoutes } from '../src/modules/integrations.routes.js';
 import type { Ctx } from '../src/context.js';
@@ -137,5 +138,35 @@ describe('invitations', () => {
   it('répond introuvable sans invitation en attente', async () => {
     const prisma = { homeMember: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) } };
     expect((await call(registerHomeRoutes, prisma, 'POST', url)).statusCode).toBe(404);
+  });
+});
+
+describe('motif d’échec d’un scénario', () => {
+  it('crée une alerte qui nomme l’appareil et la raison', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const create = vi.fn(async ({ data }) => ({ id: RUN, createdAt: new Date(), ...data }));
+    const engine = new AutomationEngine(
+      { device: { findMany: async () => [{ id: A, name: 'Plafonnier' }] }, alert: { create } } as never,
+      { sendCommand: vi.fn().mockRejectedValue(new AppError('unit_offline', 'Appareil hors ligne')) } as never,
+      {} as never,
+      { publish: vi.fn() } as never,
+    );
+
+    const outcome = await engine.run(
+      {
+        id: 'auto',
+        homeId: HOME,
+        name: 'Bonne nuit',
+        actions: [{ kind: 'set', device_id: A, target: { type: 'on_off', value: false } }],
+      },
+      RUN,
+    );
+
+    expect(outcome.status).toBe('failed');
+    expect(create.mock.calls[0]![0].data).toMatchObject({
+      title: 'Échec du scénario « Bonne nuit »',
+      body: 'Plafonnier : Appareil hors ligne',
+      severity: 'warning',
+    });
   });
 });

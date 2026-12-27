@@ -6,6 +6,7 @@ import type {
   CapabilityValue,
 } from '@domotique/contract';
 import type { DeviceService } from '../devices/service.js';
+import { AppError } from '../http/errors.js';
 import type { EventBus } from '../state/events.js';
 import type { StateStore } from '../state/store.js';
 import { zonedParts } from './schedule.js';
@@ -80,11 +81,12 @@ export class AutomationEngine {
   }
 
   async run(
-    automation: { id: string; homeId: string; actions: unknown },
+    automation: { id: string; homeId: string; actions: unknown; name?: string },
     runId: string,
   ): Promise<RunOutcome> {
     const actions = automation.actions as AutomationAction[];
     const failed = new Set<string>();
+    const reasons = new Map<string, string>();
     let executed = 0;
 
     for (const [index, action] of actions.entries()) {
@@ -110,25 +112,64 @@ export class AutomationEngine {
             break;
         }
         executed += 1;
-      } catch {
-        if (action.kind === 'set') failed.add(action.device_id);
+      } catch (error) {
+        console.error(`[automations] action ${index} du scénario ${automation.id} :`, error);
+        if (action.kind === 'set') {
+          failed.add(action.device_id);
+          // Seuls nos propres messages sont montrés : une erreur technique brute
+          // n'apprendrait rien à l'utilisateur et pourrait exposer l'interne.
+          reasons.set(
+            action.device_id,
+            error instanceof AppError ? error.message : 'erreur inattendue',
+          );
+        }
       }
     }
 
     if (failed.size === 0) return { status: 'success', failedDeviceIds: [] };
+    await this.reportFailure(automation, reasons);
     return {
       status: executed === 0 ? 'failed' : 'partial',
       failedDeviceIds: [...failed],
     };
   }
 
-  private async notify(homeId: string, message: string): Promise<void> {
+  /** Dit dans les alertes **pourquoi** un scénario a échoué, appareil par appareil. */
+  private async reportFailure(
+    automation: { homeId: string; name?: string },
+    reasons: Map<string, string>,
+  ): Promise<void> {
+    try {
+      const devices = await this.prisma.device.findMany({
+        where: { id: { in: [...reasons.keys()] }, homeId: automation.homeId },
+        select: { id: true, name: true },
+      });
+      const names = new Map(devices.map((d) => [d.id, d.name]));
+      const body = [...reasons]
+        .map(([id, reason]) => `${names.get(id) ?? 'Appareil supprimé'} : ${reason}`)
+        .join('\n');
+      await this.notify(automation.homeId, `Échec du scénario « ${automation.name ?? 'sans nom'} »`, {
+        body,
+        severity: 'warning',
+      });
+    } catch (error) {
+      // Prévenir est secondaire : l'exécution doit quand même être conclue.
+      console.error('[automations] alerte d’échec non créée :', error);
+    }
+  }
+
+  private async notify(
+    homeId: string,
+    message: string,
+    { body = null, severity = 'info' }: { body?: string | null; severity?: 'info' | 'warning' } = {},
+  ): Promise<void> {
     const alert = await this.prisma.alert.create({
       data: {
         homeId,
         category: 'activity',
-        severity: 'info',
+        severity,
         title: message,
+        body,
       },
     });
     await this.events.publish(homeId, {
@@ -138,9 +179,9 @@ export class AutomationEngine {
         home_id: alert.homeId,
         device_id: null,
         category: 'activity',
-        severity: 'info',
+        severity,
         title: alert.title,
-        body: null,
+        body,
         read: false,
         created_at: alert.createdAt.toISOString(),
       },
